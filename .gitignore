@@ -1,0 +1,11 @@
+/data/
+*.csv
+*.txt
+*.log
+*.html
+!tests/fixtures/*.csv
+!tests/fixtures/*.txt
+!stress/index.html
+!monitor/index.html
+*.jsonl
+!ui/index.html

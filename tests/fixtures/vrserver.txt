@@ -1,0 +1,15 @@
+Wed Dec 09 2026 22:00:02.415 [Info] - vrlink: HandleUnrecoverableError( 2 )
+Wed Dec 09 2026 22:00:02.805 [Info] - vrlink: Connection inactive at 2.9
+Wed Dec 09 2026 22:00:09.000 [Info] - vrlink: [ProblemAttribution] causes: PingSpike 3 ClientRxLoss 1 AppSlow 0
+Wed Dec 09 2026 22:01:00.000 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:02:00.000 [Info] - vrlink: Timed out waiting for another accepted video packet
+Wed Dec 09 2026 22:02:07.000 [Info] - vrlink: [ProblemAttribution] NetworkSlow 15
+Wed Dec 09 2026 22:05:00.000 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:07:00.000 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:08:00.000 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:08:02.000 [Info] - vrlink: [ProblemAttribution] causes: AppSlow 11
+Wed Dec 09 2026 22:09:00.000 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:09:00.505 [Info] - vrlink: altered packet loss warning 14
+Wed Dec 09 2026 22:09:01.000 [Info] - vrlink: altered packet loss warning 91
+Wed Dec 09 2026 22:09:02.000 [Info] - vrlink: unfamiliar NEWBOX C:\Users\Fake User\secret 00:aa:bb:cc:dd:ee fe80::beef%7 192.0.2.55
+Wed Dec 09 2026 22:10:00.000 [Info] - vrlink: HandleUnrecoverableError( 2 )

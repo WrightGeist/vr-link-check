@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">@BASE@
+<title>Live VR Monitor · VR Link Check</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#67ead0;--ink:#eff6ff;--dim:#a4b6cf;--line:#293849;--base:#101b2a;--orange:#ffb478}
+body{background:#080f1a;color:var(--ink);font:14px/1.4 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1440px;margin:auto;padding:24px 3vw}
+header,.bar,nav,.line,.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.9px}h1:before{content:'▰ ▰';font-size:17px;color:var(--mint);letter-spacing:-2px;margin-right:14px}
+h2{font-size:16px;letter-spacing:-.3px}
+small,.label{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:650;color:var(--dim)}
+button{font:inherit;font-weight:600;cursor:pointer;background:#23364c;border:1px solid transparent;color:var(--ink);padding:9px 14px;border-radius:8px}
+button:hover,button:focus-visible{border-color:var(--mint)}
+button:disabled{opacity:.6;cursor:default}
+#mark{background:var(--mint);color:#092623}
+[hidden]{display:none!important}
+#state{color:var(--mint);font-weight:650}#state.warn,.warn{color:var(--orange)}
+.bar{padding:18px 0;color:var(--dim)}
+#clock{color:white;font-weight:650}
+#metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+article,section{background:var(--base);border:1px solid #203042;border-radius:12px;padding:16px;min-width:0}
+article b{display:block;font-size:clamp(20px,2vw,28px);letter-spacing:-.8px;margin:4px 0}
+article div,#note,#info,#window,#summary,footer{color:var(--dim);font-size:13px}
+.workspace{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(334px,1fr);gap:12px;margin:12px 0}
+.column{display:grid;align-content:start;gap:12px;min-width:0}
+.legend{justify-content:flex-start;font-size:12px;margin:14px 0 5px}
+canvas{width:100%;height:184px;display:block;cursor:crosshair}
+input{width:100%;accent-color:var(--mint);margin:10px 0 0}
+#cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(39px,1fr));gap:5px;margin-top:12px}
+.core{text-align:center;padding:6px 0;border-radius:4px;background:#1b3047;font-size:12px;position:relative;overflow:hidden}
+.core span{display:block;font-size:10px;color:#c2d1e2}
+.core i{position:absolute;height:3px;background:var(--mint);bottom:0;left:0}
+#advice{background:#38291e;border-left:3px solid var(--orange);padding:10px 14px;margin-bottom:14px;color:#ffcd9a}
+#keyOnly{margin:0;width:auto}label{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;margin-top:12px}
+#events{overflow:auto;max-height:361px;margin-top:10px}
+.event{background:none;border:0;border-left:3px solid #405975;border-radius:0;font:inherit;text-align:left;display:block;width:100%;padding:9px 11px;margin:3px 0;overflow-wrap:anywhere}
+.event:hover,.selected{background:#1f3248}
+.event time{color:var(--dim);font:12px ui-monospace,monospace;margin-right:10px}
+.event span{color:var(--mint);font-weight:600}
+.event p{margin-top:3px;font-size:13px}
+.event[data-kind=Reset],.event[data-kind=Mark],.event[data-kind=Ping]{border-color:var(--orange)}
+#detail{margin-top:12px}#detail h2{color:var(--orange);margin-bottom:6px}
+#summary{margin-top:9px}
+#window{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:14px}
+#window b{color:white;display:block;font-size:16px}
+#resume{font-size:12px;padding:5px 10px}
+footer{padding-top:6px;max-width:1000px}
+@media(max-width:1080px){#metrics{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}main{padding:14px}article,section{padding:12px}}
+@media(max-width:570px){#metrics{grid-template-columns:repeat(2,1fr)}nav{gap:6px}h1{font-size:21px}}
+</style></head>
+<body><main>
+<header><h1>Live VR Monitor</h1><nav><span id="state">Connecting…</span><button id="mark" hidden>Mark freeze</button><button id="finish" hidden>Finish</button></nav></header>
+<div class="bar"><div><span id="clock">Waiting for samples</span> &nbsp; <span id="duration"></span></div><div id="logs"></div></div>
+<div id="advice" hidden></div>
+<div id="metrics"></div>
+<div class="workspace">
+<div class="column">
+<section>
+<div class="line"><h2>Hardware and latency</h2><button id="resume" hidden>Latest sample</button></div>
+<div class="legend"><span style="color:#67ead0">● GPU %</span><span style="color:#94acff">● Encoder %</span><span style="color:#f1cf81">● Busiest thread %</span><span style="color:#ff8c91">● Headset ms</span><span style="color:#65c5ff">● Gateway ms</span></div>
+<canvas id="plot" aria-label="Hardware use and ping latency over time. Click a sample to inspect."></canvas>
+<div class="line" id="info"><span id="start"></span><span id="scale"></span><span id="end"></span></div>
+<input id="scrub" type="range" min="0" max="0" value="0" aria-label="Inspect recording">
+</section>
+<section><div class="line"><h2>Logical CPU usage</h2><small id="cpuAvg"></small></div><div id="cores"></div></section>
+<section><div class="line"><h2>Steam Link frame timing</h2><small id="frameTime"></small></div><p id="summary"></p></section>
+</div>
+<div>
+<section><div class="line"><h2>Incident timeline</h2><small id="eventCount"></small></div><label><input type="checkbox" id="keyOnly">Only stream changes and markers</label><div id="events"></div></section>
+<section id="detail"><h2 id="focus">Previous five seconds</h2><p id="note">Select an event or a chart position to inspect the lead-up.</p><div id="window"></div></section>
+</div>
+</div>
+<footer>Adapter traffic includes other apps. Frame spacing comes from Steam Link release timestamps. Missing readings appear as dashes. SteamVR frame counts and hints cover reporting intervals and can arrive late. Nearby spikes alone cannot establish a cause.</footer>
+</main>@SCRIPT@

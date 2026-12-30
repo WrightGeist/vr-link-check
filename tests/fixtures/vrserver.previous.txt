@@ -1,0 +1,5 @@
+Wed Dec 09 2026 21:59:59.900 [Info] - vrlink: HandleUnrecoverableError( 7 )
+Wed Dec 09 2026 22:00:01.000 [Info] - vrlink: SVLDataLinkTransferUDP::Init 192.0.2.23 dev {test} 10000
+Wed Dec 09 2026 22:00:02.010 [Info] - vrlink: Timed out waiting for another accepted video packet, trying to force the stream reset
+Wed Dec 09 2026 22:00:02.011 [Info] - vrlink: HandleUnrecoverableError( 1 )
+Wed Dec 09 2026 22:00:02.415 [Info] - vrlink: Timed out waiting for another accepted video packet
