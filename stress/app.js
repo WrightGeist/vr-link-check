@@ -25,7 +25,7 @@ function displaySteps(count,completed,done=false){
   steps.forEach(({line,values},i)=>{
     const result=completed[i], active=!done && Math.floor(count/stepSeconds)===i;
     line.dataset.state=active?'active':'';
-    values[0].textContent=result?result.Mbps:active?'Live':done?'Not run':'—';
+    values[0].textContent=result?result.Mbps.toFixed(2):active?'Live':done?'Not run':'—';
     if(result){
       values[1].textContent=values[1].dataset.grade=result.Bandwidth;
       values[2].textContent=values[2].dataset.grade=result.Playback;
@@ -37,22 +37,29 @@ function displaySteps(count,completed,done=false){
 function plotRate(count,row){
   if(count===lastCount)return;
   lastCount=count;
-  const chart=element('chart'), ctx=chart.getContext('2d');
-  const ceiling=targets.at(-1)*1.15;
   historyPoints.push({rate:(row.MediaBytes+row.FillBytes)*.008/row.Ms,target:targets[Math.floor((count-1)/stepSeconds)]});
   if(historyPoints.length>60)historyPoints.shift();
+  drawRate();
+}
+window.addEventListener('themechange',drawRate);
+function drawRate(){
+  const chart=element('chart'), ctx=chart.getContext('2d');
+  const ceiling=targets.at(-1)*1.15;
+  const palette=getComputedStyle(document.documentElement);
+  const normal=palette.getPropertyValue('--accent'),low=palette.getPropertyValue('--warning'),targetColor=palette.getPropertyValue('--ink');
   ctx.clearRect(0,0,600,136);
   for(const [i,p] of historyPoints.entries()){
     const w=600/Math.min(seconds,60), x=i*w, h=132*p.rate/ceiling;
-    ctx.fillStyle=p.rate<p.target*.9?'#ffbf80':'#53cebc';
+    ctx.fillStyle=p.rate<p.target*.9?low:normal;
     ctx.fillRect(x,136-h,w-2,h);
-    ctx.fillStyle='#e0ebff';
+    ctx.fillStyle=targetColor;
     ctx.fillRect(x,136-132*p.target/ceiling,w,2);
   }
 }
 function ping(ms){return ms===-1?'timeout':ms<0?'error':ms+' ms';}
 let screenLock, locking=false, wakeEnabled=false, peerWake='pending';
 let localWake=navigator.wakeLock?'pending':'unsupported';
+let hiddenSinceSnapshot=false;
 function renderWake(){
   const receiver=sender?peerWake:localWake;
   const device=config.kind==='Preview'?'Receiver':'Headset';
@@ -64,13 +71,14 @@ function renderWake(){
   element('wake').textContent=sender?wakeText('PC',localWake)+' · '+wakeText(device,receiver):wakeText(device,receiver);
   const notes=[];
   if(['hidden','frozen'].includes(receiver))notes.push('Receiver hidden. Bandwidth testing continues while samples arrive.');
-  else if(config.kind==='LAN' && receiver!=='active' && receiver!=='pending')notes.push('Keep the headset awake to verify playback.');
+  else if(config.kind==='LAN' && receiver!=='active' && receiver!=='pending')notes.push('The browser cannot keep the headset awake. Check its sleep timer before taking it off.');
   if(sender && ['unsupported','released','denied'].includes(localWake))notes.push('Keep the PC awake.');
   if(sender && config.steamvr==='True')notes.push('SteamVR was running at launch. Exit normally for an isolated test.');
   element('hint').textContent=notes.join(' ');
 }
 function setWake(value){
   if(ended)return;
+  if(value==='hidden'||value==='frozen')hiddenSinceSnapshot=true;
   localWake=value;
   renderWake();
   // Keep this small status update alive if the headset suspends the tab.
@@ -173,7 +181,8 @@ async function signal(type){
     const text=await request(type);
     if(text){
       const description=JSON.parse(text);
-      // Restrict ICE to the peer selected on the PC, even on LANs without multicast DNS.
+      // Use the IP observed by the PC, never a peer address supplied in the answer.
+      if(sender && !config.peer)config.peer=await request('peer');
       description.sdp=description.sdp.split('\r\n').flatMap(line=>{
         if(!line.startsWith('a=candidate:'))return [line];
         const fields=line.split(' ');
@@ -219,6 +228,40 @@ async function monitorSender(){
     await wait(700);
   }
 }
+function showPairing(){
+  const preview=config.kind==='Preview';
+  const qr=element('qr');
+  if(!preview && typeof qrcode==='function'){
+    const code=qrcode(0,'M');
+    code.addData(config.url);
+    code.make();
+    const size=code.getModuleCount(), scale=16;
+    qr.width=qr.height=(size+8)*scale;
+    const ctx=qr.getContext('2d');
+    ctx.fillStyle='white';ctx.fillRect(0,0,qr.width,qr.height);
+    ctx.fillStyle='black';
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      if(code.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
+    }
+    qr.hidden=false;
+  }
+  element('pairTitle').textContent=preview?'Open the PC receiver':qr.hidden?'Open on your headset':'Scan with your headset';
+  element('pairHint').textContent=preview?'The link opens in a new tab. Move it to a separate window so both pages stay visible.':
+    (qr.hidden?'Type':'Or type')+' this address in the headset browser. Choose Start with audio within five minutes.';
+  const pairUrl=element('pairUrl');
+  pairUrl.textContent=preview?config.url:new URL(config.url).origin;
+  if(preview){
+    pairUrl.href=config.url;
+    pairUrl.target='_blank';
+    pairUrl.rel='noopener';
+  }
+  if(config.pin){
+    element('pairHint').textContent=(qr.hidden?'Open':'Or bookmark')+' this address in your headset and enter the code within 5 minutes.';
+    element('pin').textContent=config.pin;
+  }
+  element('pair').hidden=false;
+  status(preview?'Waiting for PC receiver':'Waiting for headset');
+}
 async function send(){
   trackScreen();
   const audio=new AudioContext({sampleRate:48000});
@@ -234,12 +277,11 @@ async function send(){
       await transceiver.sender.setParameters(params);
     }
   }
-  element('pair').hidden=false;
-  element('pair').textContent=config.url;
-  status(config.kind==='Preview'?'Open this address in a second visible window':'Open this address in the Quest browser');
+  showPairing();
   await publish(await pc.createOffer());
   await pc.setRemoteDescription(await signal('answer'));
-  element('pair').hidden=true; status('Paired · start the test on the receiver');
+  element('pair').hidden=true;
+  status((config.kind==='Preview'?'Paired':'Paired with '+config.peer)+' · start the test on the receiver');
   await monitorSender();
 }
 
@@ -268,8 +310,12 @@ async function snapshot(){
   }
   const sum=key=>rows.reduce((n,s)=>n+s[key],0);
   const time=performance.now();
+  // The first snapshot discards setup and warmup. Carry an ongoing hide
+  // across the boundary even if the tab returns before the next snapshot.
+  const hidden=hiddenSinceSnapshot || document.hidden;
+  hiddenSinceSnapshot=document.hidden;
   const snap={time,bytes:sum('bytesReceived'),fill:fillBytes,received:sum('packetsReceived'),
-    lost:sum('packetsLost'),frames:presented,energy:audio.totalAudioEnergy,
+    lost:sum('packetsLost'),frames:presented,energy:audio.totalAudioEnergy,hidden,
     jitter:Math.round(1e6*Math.max(...rows.map(s=>s.jitter))),gap:Math.round(Math.max(maxGap,time-lastFrame))};
   maxGap=0;
   return snap;
@@ -290,6 +336,7 @@ async function run(){
   await wait(2000);
   let prior=await snapshot();
   const epoch=prior.time;
+  lastFrame=epoch; // Don't count a gap that began during warmup.
   for(let i=1;i<=seconds && !ended;i++){
     await wait(Math.max(0,epoch+i*1000-performance.now()));
     if(ended)return;
@@ -298,7 +345,7 @@ async function run(){
     const row={Ms:Math.round(now.time-prior.time),MediaBytes:now.bytes-prior.bytes,
       FillBytes:now.fill-prior.fill,Received:now.received-prior.received,
       Lost:Math.max(0,now.lost-prior.lost),JitterUs:now.jitter,Frames:now.frames-prior.frames,
-      FrameGapMs:now.gap,Audio:Number(now.energy>prior.energy),ReceiverHidden:Number(document.hidden)};
+      FrameGapMs:now.gap,Audio:Number(now.energy>prior.energy),ReceiverHidden:Number(now.hidden)};
     prior=now;
     update(row);progress.value=i;
     status(row.Frames+' frames · '+row.FrameGapMs+' ms longest gap · audio '+(row.Audio?'active':'silent'));
@@ -308,6 +355,7 @@ async function run(){
   if(!ended)showResult(JSON.parse(await request('finish','')));
 }
 async function receive(){
+  if(config.pair==='True')await request('pair','');
   trackScreen();
   status('Waiting for the PC sender');
   const tracks=new MediaStream();
@@ -321,7 +369,8 @@ async function receive(){
   for(let i=0;i<150 && !presented;i++)await wait(100);
   if(!presented)throw new Error('No video frames received');
   status('Video ready · set a comfortable volume');
-  message('Ready to stream','You should hear a soft tone switch sides with the L and R markers. Keep this page visible.','Start with audio',run);
+  const sleep=config.kind==='LAN' && seconds>=120?' Taking the headset off? Set its sleep delay longer than the test.':'';
+  message('Ready to stream','Listen for a tone switching sides with the L and R markers. Keep this page visible.'+sleep,'Start with audio',run);
 }
 pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail(new Error('Direct media link failed'));};
 if(sender){

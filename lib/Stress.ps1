@@ -1,28 +1,21 @@
 . "$PSScriptRoot/StressHttp.ps1"
 . "$PSScriptRoot/StressReport.ps1"
 
-function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[int]$StageSeconds,[int]$Port,[bool]$Preview,[int]$HighMs) {
+function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[int]$StageSeconds,[int]$Port,[bool]$Preview,[int]$HighMs,[switch]$Pair) {
     if ($Preview -and $Headset) { throw 'Choose LAN mode with -Headset or a local -Preview.' }
     $bind = [ipaddress]::Loopback
     if (!$Preview) {
-        if (!$Headset) { throw 'Specify -Headset with the Quest IPv4 address or use -Preview for a PC-only check.' }
-        Assert-LanPeer $Headset $Link
-        $bind = foreach ($u in $Link.Nic.GetIPProperties().UnicastAddresses) {
-            if ($u.Address.AddressFamily -ne 'InterNetwork') { continue }
-            $own = $u.Address.GetAddressBytes()
-            $peer = $Headset.GetAddressBytes()
-            $mask = $u.IPv4Mask.GetAddressBytes()
-            $same = $true
-            for ($i=0; $i -lt 4; $i++) {
-                if (($own[$i] -band $mask[$i]) -ne ($peer[$i] -band $mask[$i])) { $same = $false }
-            }
-            if ($same) { $u.Address; break }
-        }
+        if (!$Headset -and !$Pair) { throw 'Use -Pair for a QR code, -Headset with its IPv4 address, or -Preview for a PC-only check.' }
+        if ($Headset) { Assert-LanPeer $Headset $Link }
+        $destination = if ($Pair) { $Link.Gateway } else { $Headset }
+        $bind = Get-StressAddress $Link $destination
         if (!$bind) { throw 'Cannot identify the LAN address for this headset.' }
     }
     $null = [IO.Directory]::CreateDirectory($Directory)
     $id = [datetime]::Now.ToString('yyyyMMdd-HHmmss-fff')
     $assets = Join-Path $PSScriptRoot '../stress'
+    $dashboard = Get-LinkAssets $assets
+    $theme=Get-LinkTheme
     $pcAddress = $bind
     if ($Preview) {
         $nic = (Get-DefaultLink).Nic
@@ -33,21 +26,33 @@ function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[
         $Headset = $pcAddress
     }
     $Seconds = $StageSeconds * $Targets.Count
+    $receiverKey=[guid]::NewGuid().ToString('N').Substring(0,10)
+    $receiverUrl="http://$($bind):$Port"
+    if ($Preview) { $receiverUrl+='/receive' }
+    elseif ($Pair) {
+        $receiverKey=[guid]::NewGuid().ToString('N').Substring(16)
+        $receiverUrl+="/$receiverKey"
+    }
     $steamVR = [bool](Get-Process -Name vrserver -ErrorAction SilentlyContinue)
     $s = @{
         SteamVR=$steamVR; Targets=$Targets; StageSeconds=$StageSeconds; Stages=@()
         Pings=[Collections.Generic.List[object]]::new()
         SenderWake='pending'; ReceiverWake='pending'
         ReportPath=Join-Path $Directory "report-$id.html"
-        ReceiverUrl=if ($Preview) { "http://127.0.0.1:$Port/receive" } else { "http://$($bind):$Port" }
-        PcIP=$pcAddress.ToString(); PeerIP=$Headset.ToString()
-        Page=[IO.File]::ReadAllText("$assets/index.html")
-        App=[IO.File]::ReadAllText("$assets/app.js")
+        Pin=if ($Pair) { [Security.Cryptography.RandomNumberGenerator]::GetInt32(1000).ToString('D3') }
+        Attempts=3
+        JoinPage=[IO.File]::ReadAllText("$assets/join.html").Replace('/* @THEME@ */',$theme.Css).Replace('@SWITCH@',$theme.Switch)
+        Keypad=$theme.Js + "`n" + [IO.File]::ReadAllText("$assets/join.js")
+        ReceiverUrl=$receiverUrl; Pair=[bool]$Pair; Link=$Link
+        PcIP=$pcAddress.ToString(); PeerIP=[string]$Headset
+        Page=$dashboard.Page
+        App=$dashboard.App
+        QR=[IO.File]::ReadAllText("$assets/vendor/qrcode.js")
         Scene=[IO.File]::ReadAllText("$assets/scene.js")
         Preview=$Preview; Kind=if ($Preview) { 'Preview' } else { 'LAN' }
         Path=Join-Path $Directory "stress-$id.csv"
         SenderKey=[guid]::NewGuid().ToString('N').Substring(0,10)
-        ReceiverKey=[guid]::NewGuid().ToString('N').Substring(0,10)
+        ReceiverKey=$receiverKey
         Target=$Targets[0]; Seconds=$Seconds; Started=$false
         Samples=[Collections.Generic.List[object]]::new()
         Clock=[Diagnostics.Stopwatch]::StartNew()
@@ -72,6 +77,7 @@ function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[
         "1. PC sender  http://127.0.0.1:$Port"
         "2. Receiver   $($s.ReceiverUrl)"
         if ($Preview) { 'PC-only preview. Use two visible windows. This does not test headset Wi-Fi.' }
+        elseif ($Pair) { "Scan the QR on the sender or open http://$($bind):$Port and enter $($s.Pin). Use a trusted LAN." }
         else { "Only $Headset may open the receiver. Use a trusted LAN." }
         'Start the sender first. Keep both pages visible. Waiting up to five minutes for playback.'
         if ($VrLauncher) { $VrLauncher.Id=$id; $VrLauncher.Receiver=$s.ReceiverUrl; $VrLauncher.Ready=$true }
@@ -88,8 +94,8 @@ function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[
                 if (!$listener.Pending()) { continue }
                 $client = $listener.AcceptTcpClient()
                 $remote = $client.Client.RemoteEndPoint.Address
-                $expected = if ($client.Client.LocalEndPoint.Address.Equals([ipaddress]::Loopback)) { [ipaddress]::Loopback } else { $Headset }
-                if (!$remote.Equals($expected) -or $pending.Count -ge 16) { $client.Dispose(); continue }
+                $expected = if ($client.Client.LocalEndPoint.Address.Equals([ipaddress]::Loopback)) { '127.0.0.1' } else { $s.PeerIP }
+                if (($expected -and $remote.ToString() -ne $expected) -or $pending.Count -ge 16) { $client.Dispose(); continue }
                 $client.NoDelay = $true
                 $client.SendTimeout = $client.ReceiveTimeout = 1000
                 $pending.Add(@{Client=$client;Since=$now})
@@ -112,6 +118,7 @@ function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[
             if ($s.Started -and !$s.Result) {
                 try { Send-StressFill $s } catch { Close-StressRun $s $false (Get-StressInterruption $s 'Load connection closed.') }
                 if (!$Preview -and !$watch) {
+                    $Headset=[ipaddress]$s.PeerIP
                     $watch = [IO.StreamWriter]::new([IO.File]::Open((Join-Path $Directory "watch-$id.csv"),'CreateNew','Write','Read'))
                     $watch.AutoFlush = $true
                     $watch.WriteLine('Time,Gateway,GatewayMs,Headset,HeadsetMs,HighMs')
@@ -143,7 +150,7 @@ function Start-LinkStress($Link,[ipaddress]$Headset,$Directory,[int[]]$Targets,[
         "$($s.Kind) | bandwidth $($r.Bandwidth) | playback $($r.Playback) | $($r.Seconds) s | $($r.Mbps) Mbps total, $($r.MediaMbps) Mbps media | $($r.Frames) frames"
         if ($null -ne $r.Loss) { "RTP loss $($r.Loss)% | jitter p95 $($r.JitterMs) ms" }
         if (!$r.HiddenIntervals) { "Max frame gap $($r.MaxGapMs) ms | $($r.AudioGaps) silent intervals" }
-        if ($r.Reasons.Count) { $r.Reasons -join ', ' }
+        if ($r.Reasons.Count) { $r.Reasons -join [Environment]::NewLine }
         if ($s.Targets.Count -gt 1) {
             foreach ($stage in $s.Stages) { "$($stage.Target) Mbps | bandwidth $($stage.Bandwidth) | playback $($stage.Playback) | $($stage.Mbps) Mbps received" }
         }

@@ -1,37 +1,42 @@
 # vr-link-check
 
-Find out what coincided with a PC VR freeze while using Steam Link and SteamVR on Windows. This tool assumes a wired PC and a wireless headset. It runs locally as a normal user with PowerShell 7. There are no modules to install, services, or bundled executables. PowerShell gives access to Windows events and .NET streaming file readers while keeping the code inspectable.
+Investigate PC VR freezes on Windows. Monitor a wired headset during play, record a Steam Link session, or stress-test a wireless connection using a headset browser. It runs locally as a normal user with PowerShell 7. There are no modules to install, services, or bundled executables. PowerShell gives access to Windows events and .NET streaming file readers while keeping the code inspectable.
 
-## Optional guided launcher
+## Quick start
 
-Double-click **VR Link Check.cmd** in this folder on Windows with PowerShell 7 installed. Keep the command window open. The launcher opens in your default browser. Use a recent version of Edge or Chrome for the audio and video tests. You can also start the launcher from this folder in PowerShell.
+On Windows, double-click **VR Link Check.cmd** or run this command from the project folder in PowerShell 7.
 
 ```powershell
-./vr-link-check.ps1 ui
+.\vr-link-check.ps1
 ```
 
-- **Quick check** tests five speeds in 75 seconds of playback. Close SteamVR and Steam Link normally for an isolated test. Find the headset’s current IPv4 address in its Wi-Fi details and enter it on the PC. Click **Start quick check**, then **Start sender**. On the headset, type the receiver address shown on the PC into the browser and select **Start with audio**. Keep the headset on and both pages visible.
+Keep the PowerShell window open. The launcher opens in your default browser. Use a recent version of Edge or Chrome for the audio and video tests. Running `.\vr-link-check.ps1 ui` or `.\vr-link-check.ps1 stress` without additional options opens the same launcher.
+
+Dark mode is on by default. Use **Dark mode** in the header to switch between dark and light. Your PC browser remembers the choice across local ports with a cookie that contains only the theme name. The headset browser and newly saved HTML reports have their own switch.
+
+- **Quick check** tests five speeds in 75 seconds. On a trusted LAN, choose **QR code or 3-digit code**, click **Start quick check**, then **Start sender**. Scan the code on your physical monitor with the headset's scanner, open the link in its browser and select **Start with audio**. No headset IP entry is needed. If you can’t scan, open the displayed PC address in the headset browser, bookmark the keypad and tap the three digits. You can also choose **Enter headset IP address** before starting.
+- **Wired VR** monitors a Pimax, Valve Index or another PC headset during play. Connect normally, choose a stop timer if desired, and click **Start wired monitoring**. No pairing, browser in the headset or network setup is needed.
 - **Monitor a game** records performance readings as you play through Steam Link. The headset address is optional. Include it to compare headset and router response times. Use **Mark freeze** when you notice a problem and **Finish** to save the recording.
 - **Full speed test** spends two minutes at each speed. **Fixed speed test** lets you choose a speed and a duration.
 - **PC preview** tries the generated scene in two visible windows without a headset. It checks the software on this PC only.
 
 The summary opens automatically after a session. **Results** also reads earlier stress tests and monitor recordings from the data folder. Bandwidth measures how much data arrived, including extra test traffic. Playback checks the picture and sound separately from bandwidth. An **inconclusive** playback result can mean the headset browser went into the background. Try again with the headset awake. For a game, compare the times of stream resets to freezes you experienced. Removing the headset can also cause resets. **Open recordings folder** gives access to detailed HTML reports and raw measurements.
 
-The launcher is available only on this PC at `http://127.0.0.1:8788`. Tests use port 8787 by default. Finish any existing session on that port before starting another, or choose a different test port with `ui -Port 8790`. Only a headset test opens a receiver on the LAN. Use **End session** to stop a test and **Exit** to close the launcher. Closing the tab alone leaves an active session running. Reopen the local launcher address to return to it. With no session running, the launcher exits after five minutes without browser requests.
+The launcher is available only on this PC. It uses port 8788 when available and picks a free port otherwise. If the browser doesn't open or you close the tab, open the address printed in PowerShell. Tests use port 8787 by default. Finish any existing session on that port before starting another, or choose a different test port with `.\vr-link-check.ps1 -Port 8790`. Only a headset test opens a receiver on the LAN. Use **End session** to stop a test and **Exit** to close the launcher. Closing the tab alone leaves an active session running. With no session running, the launcher exits after five minutes without browser requests.
 
 All command-line modes below work independently of the launcher.
 
 ## Before a race · standalone audio and video stress test
 
-No game, SteamVR, headset app or iperf3 server is needed for this test. Use a recent Chromium browser on the PC and the browser on your Quest. Use a trusted LAN. The test generates substantial traffic, so run it before playing. For an isolated baseline, exit SteamVR normally and close Steam Link on the Quest. You can leave Steam open. The tool checks for vrserver at launch and warns if it is running. It never terminates another app.
+No game, SteamVR, headset app or iperf3 server is needed for this test. Use a recent Chromium browser on the PC. The headset needs a browser with WebRTC audio and video, inbound media statistics and video frame callbacks. Scanner support for local HTTP addresses varies. Use a trusted LAN. The test generates substantial traffic, so run it before playing. For an isolated baseline, exit SteamVR normally and close Steam Link on the headset. You can leave Steam open. The tool checks for vrserver at launch and warns if it is running. It never terminates another app.
 
-1. On the headset, open Wi-Fi network details and find its current IPv4 address. Replace the example IP in the command below.
+1. Use `-Pair` to learn the headset address when it connects. Alternatively, find its IPv4 address in the headset's Wi-Fi settings and replace `-Pair` with `-Headset 192.168.1.42` using the actual address.
 2. Run the command in PowerShell 7 from this folder. Open the **PC sender** link on the PC and click **Start sender**. Keep the window visible.
-3. In the headset browser, enter the **Receiver** address shown on the PC. It ends at the port number (usually `:8787`). Bookmark it for future runs on the same PC address and port. Set a comfortable volume and choose **Start with audio**. Pair within five minutes.
+3. Scan the QR code with your headset or open the short PC address in its browser and enter the three-digit code. The keypad submits automatically. Start playback within five minutes of launching the test. Adjust the volume and choose **Start with audio**. Pairing links are unique to each run. Bookmark the root address (for example `http://192.168.1.10:8787/`) before entering the code. The bookmark works until the PC address or port changes.
 4. After two seconds of warmup the measurements start automatically. Leave the PC window visible and the headset browser in the foreground. No further interaction is needed. Both pages show the result. Use **End test** or Ctrl+C to stop early.
 
 ```powershell
-./vr-link-check.ps1 stress -Headset 192.168.1.42 -Mbps 100 -Minutes 3
+./vr-link-check.ps1 stress -Pair -Mbps 100 -Minutes 3
 ./vr-link-check.ps1 report --share
 ```
 
@@ -41,18 +46,18 @@ The default is 75 Mbps for 60 seconds. Choose 5–250 Mbps with `-Mbps` or `-Bit
 ./vr-link-check.ps1 stress -Preview -Mbps 75 -Seconds 15
 ```
 
-Preview results are labeled separately. They cannot tell you how well the Quest's Wi-Fi works.
+Preview results are labeled separately. They cannot tell you how well the headset's Wi-Fi works.
 
 ### Unattended sweep and live dashboard
 
-Use `-Sweep` instead of `-Mbps` to test 50, 100, 150, 200 and 250 Mbps in one session. By default each step lasts two minutes, for ten minutes total. With `-Sweep`, `-Seconds` or `-Minutes` sets the duration **per step**. Replace the example IP with the Quest's current address.
+Use `-Sweep` instead of `-Mbps` to test 50, 100, 150, 200 and 250 Mbps in one session. By default each step lasts two minutes, for ten minutes total. With `-Sweep`, `-Seconds` or `-Minutes` sets the duration **per step**. Use the same pairing steps as for a fixed speed.
 
 ```powershell
-./vr-link-check.ps1 stress -Headset 192.168.1.42 -Sweep
-./vr-link-check.ps1 stress -Headset 192.168.1.42 -Sweep -Seconds 15
+./vr-link-check.ps1 stress -Pair -Sweep
+./vr-link-check.ps1 stress -Pair -Sweep -Seconds 15
 ```
 
-**Check the wake status before walking away.** Both pages request a screen wake lock when supported. The [Screen Wake Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API) requires a secure context. Browsers usually allow it on PC loopback and block it on plain HTTP LAN addresses. Even an active lock cannot guarantee the Quest stays awake when removed. If needed, extend your headset's sleep delay for the run and restore it afterward. Try the 75-second sweep first with the headset set down.
+**Check the wake status before walking away.** Both pages request a screen wake lock when supported. The [Screen Wake Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API) requires a secure context. Browsers usually allow it on PC loopback and block it on plain HTTP LAN addresses. Even an active lock cannot override a headset's removal sensor. On Quest, check [Settings → Power → Auto Sleep](https://developers.meta.com/vr/documentation/unity/unity-lifecycle/). If available, temporarily set the sleep and display delays longer than the run, for example 15 minutes for the 10-minute sweep. Try the 75-second Quick check after taking the headset off. A short pass does not guarantee it will stay awake for ten minutes. Restore the original settings afterward.
 
 The PC dashboard shows the last 60 received samples, the target line, remaining time, each step's bandwidth and playback grades and the latest LAN probe results. Orange bars indicate intervals below 90% of target. One low interval can occur during a passing step. The best rate is the highest step that met the bandwidth threshold.
 
@@ -64,7 +69,8 @@ The PC creates a 1280 × 720 animated scene at up to 60 fps and stereo test tone
 
 - **Bandwidth** passes when the average total rate reaches at least 90% of the target. The bandwidth test continues with the display off as long as the browser keeps transferring data and sending measurements.
 - **Playback** checks for received media, rendered frames, at most 1% combined media packet loss, p95 jitter at most 30 ms, video gaps below 500 ms and detected audio energy. A missed threshold produces **FAIL** for that grade.
-- **INCONCLUSIVE** means the receiver was hidden or frozen during part of the step. Missing frames and audio in those intervals cannot establish playback failure. Visible playback faults or excessive RTP loss or jitter still count. Bandwidth remains independently graded.
+- **INCONCLUSIVE** means the receiver browser reported a hidden or paused page. The summary shows how many samples were affected, at which speeds, and whether the browser detected audio and video. A sample covers about a second. Even a brief tab switch can flag it. Setup and the two-second warmup are excluded from new measurements. A page that stays hidden into the test still counts. Visible playback faults or excessive RTP loss or jitter still count. Bandwidth remains independently graded.
+- If bandwidth passed and only one speed needs confirmation, use the shortcut in **Results** to set up a one-minute test at that speed. Keep the headset on and the test page visible. For **PC preview**, keep the sender and receiver in separate visible windows.
 - **INCOMPLETE** means the run stopped early or samples are missing. Both grades are incomplete for the affected step. Rerun the command and reload both pages to retry.
 
 New CSVs store the receiver visibility flag per sample and both grades per step. For older CSVs, the report command uses the matching original HTML report's hidden-page warning, when present, to treat intervals with incoming media but no frames as unverified. Older logs lack precise visibility timestamps.
@@ -75,19 +81,33 @@ The PC saves one-second readings and the result in `data/stress-*.csv`. LAN runs
 
 ### Pairing and privacy
 
-The temporary HTTP listener uses port 8787 by default. Change it with `-Port` if busy. The sender page is loopback-only. The LAN receiver page accepts the selected headset address on the PC's matching IPv4 interface. The PC and headset each open the root address on their respective interfaces. Preview uses `/receive` for the second window. Each page loads a new session code automatically, so reload both pages after restarting the command. Pairing, measurements and extra traffic use plain local HTTP. Media uses direct WebRTC over UDP without external discovery or relay servers. Preview hosts both pages on loopback and uses the PC's own interface for media.
+The temporary HTTP listener uses port 8787 by default. Change it with `-Port` if busy. The sender page is loopback-only. With `-Pair`, the receiver URL contains a random session key. The first eligible browser to pair through that URL or submit the correct three-digit code within five minutes becomes the receiver. Three wrong guesses in total disable numeric pairing for that run. The QR code still works. Use only on a trusted LAN. Anyone on the same subnet can try to guess the code. Its address comes from the incoming connection, and subsequent requests must come from that address. The tool does not scan your network. Keep the QR, code and full URL private. With `-Headset`, only the specified headset IP can open the receiver. Both modes require the same IPv4 subnet on the PC's default network adapter. QR codes are generated locally using the bundled [qrcode-generator 2.0.4](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) ([MIT license](stress/vendor/LICENSE)). Preview uses `/receive` for the second window. Each page loads a new session code automatically, so reload both pages after restarting the command. Pairing, measurements and extra traffic use plain local HTTP. Media uses direct WebRTC over UDP without external discovery or relay servers. Preview hosts both pages on loopback and uses the PC's own interface for media.
 
 If the page fails to open, check the headset IP, typed URL, browser local-network permissions, LAN client isolation and whether existing firewall rules allow the connection. If the video stalls, keep both windows visible and the headset awake. The tool never changes firewall rules. Unsupported browser features, blocked UDP or a VPN can prevent pairing.
 
+## Wired VR · Pimax, Index and other PC headsets
+
+Choose **Wired VR** in the launcher, or run this command and open the printed PC dashboard. Omit `-Minutes` to record until you select **Finish** or press Ctrl+C.
+
+```powershell
+./vr-link-check.ps1 wired -Minutes 10
+```
+
+Use **Mark freeze** to flag an incident. Click the timeline or chart to inspect the previous five seconds. The dashboard listens only on loopback and sends no network probes. It records during normal use without generating a synthetic game load. The saved `data/wired-*.html` dashboard works offline. The matching JSONL contains samples and event labels.
+
+- Windows snapshots present USB devices and active external DisplayPort paths once a second. Changes are PC-wide. Direct-mode displays can be hidden, and a quick disconnect and reconnect can fall between samples.
+- On Windows x64 the monitor can attach to an already running SteamVR server using its installed Valve-signed OpenVR library. It retries when SteamVR is offline. [Valve’s timing definitions](https://github.com/ValveSoftware/openvr/wiki/Compositor_FrameTiming) describe the CPU estimate, total GPU time and compositor work. Values are means per sample. Reprojection counts frames with CPU, GPU or motion smoothing flags or repeated presentation. Dropped counts come from the compositor. Missing records are reported separately. SteamVR can be connected with no new frames.
+- Direct Pimax OpenXR sessions that bypass SteamVR can still provide Windows and log events. The monitor checks new lines in Steam’s vrserver and vrcompositor logs and recent text logs under `%APPDATA%\pimaxclient\logs` and common `%LOCALAPPDATA%\Pimax` folders. Use `-PimaxLogDir 'D:\PimaxLogs'` or `-LogDir 'D:\Steam\logs'` to point to specific local folders. Matching is best effort for English log messages. Reports use observation times and fixed labels, without raw log lines or device IDs.
+
 ## Live VR Monitor · during a race
 
-Start recording before launching a game. Use the Quest's current Wi-Fi IPv4 address. Leave out `-Headset` for gateway-only probes. SteamVR can start before or after the monitor.
+Start recording before launching a game. Use the headset's current Wi-Fi IPv4 address. Leave out `-Headset` for gateway-only probes. SteamVR can start before or after the monitor.
 
 ```powershell
 ./vr-link-check.ps1 monitor -Headset 192.168.1.42
 ```
 
-1. Open the PC dashboard at [http://127.0.0.1:8787](http://127.0.0.1:8787). The PowerShell window records even if the dashboard is closed. A second monitor is optional. Check the headset ping while the Quest is awake.
+1. Open the PC dashboard at [http://127.0.0.1:8787](http://127.0.0.1:8787). The PowerShell window records even if the dashboard is closed. A second monitor is optional. Check the headset ping while the headset is awake.
 2. Connect via Steam Link and drive normally. The monitor leaves the game, head tracking, encoder and stream under SteamVR's control. Do not run the stress test concurrently for a clean baseline.
 3. Steam Link resets and high or missed pings are logged automatically. **Mark freeze** adds a timestamp on the PC. Use it when convenient. Select a timeline entry for the readings leading up to that time, or click the plot and scrub back. **Latest sample** resumes following the live session.
 4. Choose **Finish** or press Ctrl+C in PowerShell. The session report at `data/monitor-*.html` is interactive and works offline. Keep the local report and raw files private. For Windows events and a redacted timeline, run `./vr-link-check.ps1 report --share` promptly.
@@ -104,7 +124,7 @@ By default the monitor records until stopped. Set `-Minutes 30` or `-Seconds 60`
 
 ## Ping-only watch during a session
 
-Open PowerShell 7 in this directory. In Quest Settings, open Wi-Fi and the connected network's details. Substitute the headset's current IPv4 address here.
+Open PowerShell 7 in this directory. In the headset settings, open Wi-Fi and the connected network's details. Substitute the headset's current IPv4 address here.
 
 ```powershell
 ./vr-link-check.ps1 watch -Headset 192.168.1.42
@@ -149,7 +169,7 @@ The daily counts use **all retained NetworkProfile history** and include all pro
 
 ## Inputs and limits
 
-- Steam comes from `HKCU\Software\Valve\Steam\SteamPath`, with machine-wide Steam InstallPath as fallback. The reader opens current and `.previous.txt` versions of vrserver, vrcompositor and vrmonitor in Steam's logs directory. It reads English timestamps such as `Wed Dec 09 2026 22:14:57.196`. The reader boundary is `Read-SteamLink` in [lib/SteamLink.ps1](lib/SteamLink.ps1). Only Steam Link is supported.
+- Steam comes from `HKCU\Software\Valve\Steam\SteamPath`, with machine-wide Steam InstallPath as fallback. The reader opens current and `.previous.txt` versions of vrserver, vrcompositor and vrmonitor in Steam's logs directory. It reads English timestamps such as `Wed Dec 09 2026 22:14:57.196`. The reader boundary is `Read-SteamLink` in [lib/SteamLink.ps1](lib/SteamLink.ps1). This reset analysis applies only to Steam Link.
 - Unknown lines mentioning VRLink, resets, timeouts, packet loss or disconnects are grouped by shape at the end. Review the local version when SteamVR changes wording. An undated line is included across retained files because its window cannot be established. Ordinary startup and teardown messages can also appear.
 - Windows supplies NetworkProfile/Operational 10001 and 10000, System Kernel-Power 109 and Kernel-General 12 and 13. Reads use the provider and ID. Missing event history limits attribution.
 - Local .NET interfaces, Get-NetRoute when needed, Get-NetAdapter and Get-NetAdapterAdvancedProperty identify the default link and power settings. If adapter cmdlets are blocked, the reader matches the interface ID in the local network class registry and reads driver settings there.

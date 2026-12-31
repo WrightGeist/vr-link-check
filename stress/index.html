@@ -4,69 +4,95 @@
 <base href="/@KEY@/"><title>VR Link Check · Stream test</title>
 <link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0a101b;color:#f5f8fe;font:16px/1.45 system-ui,sans-serif}
-main{width:min(96%,1050px,137vh);margin:auto;padding:2vh 0}
-header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:14px}
-header{margin-bottom:1.6vh}strong{font-size:20px;letter-spacing:-.5px}strong:before{content:'▰ ▰';font-size:15px;letter-spacing:-2px;color:#67ebd7;margin-right:12px}
-small{font-weight:650;letter-spacing:.1em;color:#a8bcd1;text-transform:uppercase}
-#stage{position:relative;aspect-ratio:16/9;background:linear-gradient(160deg,#18243e,#293354);overflow:hidden;border-radius:14px}
-video,canvas{display:block;width:100%;height:100%;object-fit:contain}
+*{box-sizing:border-box}
 [hidden]{display:none!important}
-#pair{position:absolute;bottom:5%;left:5%;background:#10182df5;color:#fff;font-size:clamp(15px,2.2vw,24px);padding:15px 20px;border-radius:12px;font-variant-numeric:tabular-nums}
-#cover{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:7%;background:#0a1423a8}
-h1{font-size:clamp(22px,4vw,42px);letter-spacing:-.04em;line-height:1.1;margin:0}
-p{color:#d1deed;margin:12px auto 18px;max-width:510px}
-button{border:0;border-radius:10px;padding:13px 23px;background:#66f2d2;color:#051b23;font:inherit;font-weight:700;cursor:pointer}
-button:hover,button:focus{outline:3px solid white;outline-offset:3px}
-#stop{background:#25334a;color:white;padding:9px 18px}
-#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px 0}
-#metrics div{background:#141e2e;padding:12px 16px;border-radius:10px}
-b{display:block;font-variant-numeric:tabular-nums;font-size:clamp(16px,2.3vw,26px)}
-progress{width:100%;display:block;height:5px;accent-color:#66f2d2;margin:5px 0}
-footer{color:#bdd0e4;font-variant-numeric:tabular-nums}#status{color:#66f2d2}
-@media(max-width:680px){main{width:96%}small{font-size:10px}#metrics div{padding:9px}p{margin:8px auto}header,footer{font-size:13px}strong{font-size:16px}}
+/* @THEME@ */
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 'Cascadia Mono',Consolas,'Liberation Mono',monospace;font-variant-numeric:tabular-nums}
+main{width:min(96%,1050px,132vh);margin:auto;padding:2vh 0}
 body[data-role=send] main{width:min(96%,1150px)}
-#workspace{display:grid;gap:16px}
-#panel{display:flex;flex-direction:column;gap:12px;padding:18px;background:#141e2e;border-radius:14px;min-width:0}
-#panel[hidden]{display:none}
-#chart{height:68px;object-fit:fill}
-#steps{display:grid;gap:5px;flex:1}
-#heading{white-space:pre-line;font-size:clamp(17px,2.7vw,34px)}
-.step,.step-head{display:grid;grid-template-columns:1fr .8fr 1.1fr 1.35fr;align-items:center;text-align:right;gap:4px}
-.step-head{font-size:12px;padding:0 10px;color:#a8bcd1}
-.step-head span:first-child{text-align:left}
-.step{text-align:left;padding:6px 10px;border-radius:6px;background:#1c293e;color:#bdcce0;font-variant-numeric:tabular-nums;font-size:14px}
-.step[data-state=active]{box-shadow:inset 3px 0 #66f2d2;color:white;background:#194048}
-.step span{text-align:right;font-size:clamp(10px,1vw,12px)}
-.step [data-grade=PASS]{color:#66f2d2}
-.step [data-grade=FAIL],.step [data-grade=INCOMPLETE],.step [data-grade=INCONCLUSIVE],.warn{color:#ffbf80}
-#checks{margin:10px 0;font-size:14px;line-height:1.6;color:#bdcce0}
-#hint:empty{display:none}
-#stage{align-self:center;width:100%;min-width:0}
-#pair{font-size:clamp(15px,2vw,23px);max-width:90%;overflow-wrap:anywhere}
-#detail{max-height:8em;overflow:auto}
-#stop{white-space:nowrap}
-@media(min-width:900px){body[data-role=send] #workspace{grid-template-columns:minmax(0,2fr) minmax(340px,1fr)}}
-@media(max-width:680px){#metrics{grid-template-columns:1fr 1fr}#cover{padding:3%}#detail{font-size:13px;margin:6px auto;max-height:5.8em}button{padding:8px 12px}footer{flex-wrap:wrap}}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+header{margin-bottom:14px}
+strong{font-size:20px;letter-spacing:-.04em}
+small{font-size:12px;font-weight:bold;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+#workspace{display:grid;gap:14px}
+#stage{position:relative;align-self:center;width:100%;min-width:0;aspect-ratio:16/9;background:#142124;color:white;overflow:hidden;border-radius:4px}
+video,canvas{display:block;width:100%;height:100%;object-fit:contain}
+#pair{position:absolute;inset:0;background:#102022;display:flex;align-items:center;justify-content:center;gap:4%;padding:3%;overflow-wrap:anywhere}
+#qr{width:auto;height:auto;max-height:100%;max-width:52%;aspect-ratio:1;image-rendering:pixelated;flex:none}
+#pair div{min-width:0;max-width:34ch}
+#pair p{font-size:14px;margin:8px 0}
+#pair #pin{font-size:clamp(26px,3vw,42px);letter-spacing:.12em}
+#pairUrl{display:block;font-size:clamp(14px,1.5vw,19px);color:#91eed8}
+#pairUrl:not([href]){user-select:all}
+@media(max-width:680px){
+  #stage:has(#pair:not([hidden])){min-height:460px}
+  #pair{flex-direction:column;text-align:center;gap:10px}
+  #qr{max-width:85%;max-height:60%}
+  #pair strong{font-size:15px}
+}
+#cover{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:5%;background:#101c20db;overflow:auto}
+h1{white-space:pre-line;font-size:clamp(18px,2.4vw,30px);letter-spacing:-.035em;line-height:1.2;margin:0;overflow-wrap:anywhere}
+p{color:#d9e3e4;margin:12px auto 18px;max-width:52ch}
+#detail{max-height:7em;overflow:auto}
+button{border:1px solid transparent;border-radius:3px;padding:12px 22px;background:#91eed8;color:#102523;font:inherit;font-weight:bold;cursor:pointer}
+button:hover,button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#start:focus-visible,#start:hover{outline-color:white}
+#stop{border-color:var(--control);background:var(--base);color:var(--ink);padding:8px 16px;white-space:nowrap}
+#metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:14px 0;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+#metrics div{background:var(--base);padding:12px 16px}
+b{display:block;font-size:clamp(17px,2vw,24px);letter-spacing:-.03em;overflow-wrap:anywhere}
+progress{width:100%;display:block;height:7px;accent-color:var(--accent);margin:5px 0}
+footer{color:var(--muted)}
+#status{color:var(--accent)}
+#panel{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--base);border:1px solid var(--line);border-radius:4px;min-width:0}
+#chart{height:68px;object-fit:fill;background:var(--soft)}
+#steps{display:grid;flex:1}
+.step,.step-head{display:grid;grid-template-columns:1fr .95fr 1.2fr 1.4fr;align-items:center;text-align:right;gap:5px;font-size:13px;padding:6px}
+.step-head{color:var(--muted);font-size:12px;font-weight:bold;padding-block:0}
+.step{border-top:1px solid var(--rule)}
+.step[data-state=active]{box-shadow:inset 3px 0 var(--accent);background:var(--tint);font-weight:bold}
+.step [data-grade]{font-weight:bold;color:var(--warning)}
+.step [data-grade=PASS]{color:var(--accent)}
+.step [data-grade=FAIL]{color:var(--error)}
+#probes{border-top:1px solid var(--line);padding-top:10px;font-size:14px}
+#checks{margin:10px 0;font-size:14px;color:var(--muted)}
+.warn{color:var(--warning)}
+@media(min-width:920px){body[data-role=send] #workspace{grid-template-columns:minmax(0,1.7fr) minmax(398px,1fr)}}
+@media(max-width:680px){
+  #metrics{grid-template-columns:1fr 1fr}
+  #metrics div{padding:9px}
+  #cover{padding:3%}
+  #detail{font-size:13px;margin:6px auto;max-height:5.8em}
+  button{padding:8px 12px}
+  header,footer{font-size:13px}
+  strong{font-size:16px}
+  #panel{padding:9px}
+  .step,.step-head{font-size:clamp(10px,3vw,13px);gap:3px;padding-inline:3px}
+}
+@media(max-width:480px){#stage:has(#cover:not([hidden])){min-height:255px}#cover{place-content:safe center}}
 </style></head>
-<body data-steamvr="@STEAMVR@" data-kind="@KIND@" data-url="@URL@" data-peer="@PEER@" data-role="@ROLE@" data-target="@TARGET@" data-seconds="@SECONDS@">
+<body data-pin="@PIN@" data-steamvr="@STEAMVR@" data-kind="@KIND@" data-pair="@PAIR@" data-url="@URL@" data-peer="@PEER@" data-role="@ROLE@" data-target="@TARGET@" data-seconds="@SECONDS@">
 <main>
-<header><strong>VR Link Check</strong><small>@KIND@ · <span id="role"></span></small><span id="plan"></span></header>
+<header><strong>VR Link Check</strong><small>@KIND@ · <span id="role"></span></small><span id="plan"></span>@SWITCH@</header>
 <div id="workspace">
 <div id="stage">
 <canvas width="1280" height="720" hidden></canvas><video muted playsinline autoplay hidden></video>
-<div id="pair" hidden></div><section id="cover"><h1 id="heading">Preparing stream</h1><p id="detail">Keep both browser windows visible.</p>
+<div id="pair" hidden>
+<canvas id="qr" aria-label="Scan to open the receiver on your headset" hidden></canvas>
+<div><strong id="pairTitle"></strong><p id="pairHint"></p><a id="pairUrl"></a><strong id="pin"></strong></div>
+</div>
+<section id="cover"><h1 id="heading">Preparing stream</h1><p id="detail">Keep both browser windows visible.</p>
 <div><button id="start" hidden>Start sender</button></div></section>
 </div>
 <section id="panel" hidden>
-<div class="line"><small>Received load</small><span id="remaining"></span></div>
+<div class="line"><small>Received Mbps</small><span id="remaining"></span></div>
 <canvas id="chart" width="600" height="136" aria-label="Last 60 samples of received bandwidth and target"></canvas>
-<div class="step-head"><span>Target</span><span>Mbps</span><span>Bandwidth</span><span>Playback</span></div>
+<div class="step-head"><span>Target</span><span>Avg Mbps</span><span>Bandwidth</span><span>Playback</span></div>
 <div id="steps"></div>
 <div class="line" id="probes"><span id="gateway">Gateway —</span><span id="headset">Headset —</span></div>
 </section></div>
 <div id="checks"><div id="wake"></div><div id="hint" class="warn"></div></div>
-<progress max="@SECONDS@" value="0"></progress>
+<progress aria-label="Playback progress" max="@SECONDS@" value="0"></progress>
 <section id="metrics">
 <div><small>Total rate</small><b id="rate">—</b></div>
 <div><small>A/V rate</small><b id="media">—</b></div>
@@ -75,5 +101,5 @@ body[data-role=send] main{width:min(96%,1150px)}
 </section>
 <footer><span id="status" role="status">Ready</span><span id="time"></span><button id="stop">End test</button></footer>
 </main>
-<script src="scene"></script><script src="app"></script>
+@QR@<script src="scene"></script><script src="app"></script>
 </body></html>

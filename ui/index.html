@@ -2,153 +2,213 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VR Link Check</title><link rel="icon" href="data:,">
-<style>*{box-sizing:border-box}
-:root{--ink:#172440;--muted:#54647d;--line:#dce2ec;--blue:#3155bc;--bg:#f5f7fb}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.52 'Segoe UI',system-ui,sans-serif}
-[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3vw,37px);letter-spacing:-1.2px;line-height:1.2}h2{font-size:20px;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}h3{font-size:17px}
-p{color:var(--muted);margin-top:8px}
-button,input,select,a{font:inherit}button,a{cursor:pointer}
-button{background:none;border:0;color:inherit;font-weight:600;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button:disabled{cursor:default;opacity:.56}
-button:focus-visible,a:focus-visible,input:focus,select:focus,summary:focus-visible{outline:3px solid #89b3fb;outline-offset:3px}
-svg:not(.land){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
-header{background:white;border-bottom:1px solid var(--line)}
-.inner,main{width:min(1110px,92%);margin:auto}
-.inner,.brand,nav,.row{display:flex;align-items:center}
-.inner,.row{justify-content:space-between;gap:14px}
-.inner{height:72px}.brand{gap:11px;font-size:21px;font-weight:700;letter-spacing:-.8px}
-.brand span,.icon,.num,.radio{display:grid;place-items:center;flex-shrink:0}
-.brand span{background:var(--ink);color:#79ebd2;border-radius:11px;width:38px;height:38px}
-.brand svg{width:27px;height:27px}
-nav{height:100%;gap:30px;margin-right:auto;margin-left:44px}
-nav button{height:100%;border-bottom:3px solid transparent;padding:4px 4px 0;color:var(--muted)}
-nav button[aria-current=page]{color:var(--blue);border-color:var(--blue)}
-.quiet,nav button:hover{color:var(--blue)}.quiet{color:var(--muted);font-size:14px}.quiet:hover{color:var(--ink)}
-main{padding:26px 0 60px}
-.hero{border-radius:18px;overflow:hidden;color:white;background:#172342;position:relative;min-height:174px;display:flex;align-items:center;padding:32px 38px}
-.hero div{width:55%;position:relative}.hero p{max-width:440px;font-size:16px;color:#d4def4;margin-top:10px}
-.land{position:absolute;right:0;top:0;height:100%;width:64%}
-.setup{display:grid;grid-template-columns:1fr 1.13fr;gap:28px;margin:26px 0 30px}
-.setup>section{display:flex;flex-direction:column;min-width:0}
-.setup h2{margin-bottom:14px}
-.num{height:26px;width:26px;background:#e3eafa;color:#2b4aa0;border-radius:50%;font-size:14px}
-.panel,.mode{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #23305204}
-#modes{display:grid;gap:9px}
-.mode{width:100%;padding:12px 15px;justify-content:flex-start;gap:13px;text-align:left;min-height:73px}
-.mode .copy{flex:1}.mode b{font-size:16px;letter-spacing:-.2px}
-.mode small,.session small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}
-.icon{border-radius:11px;background:#edf2fd;width:42px;height:42px;color:#4259b9}
-.icon svg{width:23px;height:23px}
-.mode:nth-child(2) .icon,.monitor .icon{color:#167569;background:#e0f5ef}
-.mode:nth-child(3) .icon{color:#8050b9;background:#f1eaff}
-.mode:nth-child(4) .icon{color:#ac5a26;background:#fff0e2}
-.mode:nth-child(5) .icon{color:#3b6183;background:#eaf1f7}
-.mode:hover,.outline:hover{border-color:#93aae3}
-.mode[aria-pressed=true]{background:#eef3ff;box-shadow:inset 0 0 0 1px var(--blue);border-color:var(--blue)}
-.mode[aria-pressed=true] .icon{background:var(--blue);color:white}
-.radio{width:19px;height:19px;border-radius:50%;border:1.5px solid #bcc6d7;color:transparent}
-.mode[aria-pressed=true] .radio{color:white;background:var(--blue);border-color:var(--blue)}
-.radio svg{width:14px;height:14px;stroke-width:3px}
-form{padding:22px 26px;display:flex;flex-direction:column;gap:16px;flex:1}
-#guide{border-bottom:1px solid #e3e7f0;padding-bottom:16px}
-#guide p{font-size:14px;margin-top:6px}
-#guide .row{flex-wrap:wrap;gap:4px}
-.time{display:flex;gap:6px;font-size:14px;color:var(--blue);font-weight:600;align-items:center}
-.time svg,.link svg,.quiet svg{width:17px;height:17px}
-label,.link{font-weight:600;font-size:14px}
-.link,a{color:var(--blue)}.link:hover{text-decoration:underline}
-input,select{background:white;color:inherit;border:1px solid #b8c4d8;padding:11px 13px;border-radius:8px;width:100%;margin-top:8px;font-size:16px;font-weight:400}
-input::placeholder{color:#748098}
+<style>
+*{box-sizing:border-box}
+/* @THEME@ */
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 'Cascadia Mono',Consolas,'Liberation Mono',monospace;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;line-height:1.2;letter-spacing:-.04em}
+h2{font-size:18px;line-height:1.35}
+h3{font-size:16px}
+p{margin-top:8px;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+button,a,summary,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;padding:0;font-weight:700}
+button:disabled{cursor:default;opacity:.55}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+header{background:var(--base);border-bottom:1px solid var(--line)}
+.inner,main{width:min(1080px,93%);margin:auto}
+.inner,.brand,nav,.row,.port{display:flex;align-items:center}
+.inner{height:64px;gap:48px}
+.brand{gap:10px;font-size:20px;letter-spacing:-.05em;font-weight:bold}
+.brand svg{width:31px;height:31px;color:var(--accent)}
+nav{height:100%;gap:28px}
+nav button{height:100%;padding:3px 2px 0;border-bottom:3px solid transparent;color:var(--muted)}
+nav button[aria-current=page]{color:var(--accent);border-color:currentColor}
+.actions{display:flex;align-items:center;margin-left:auto;gap:24px}
+.quiet{color:var(--muted)}
+.quiet:hover,nav button:hover,.link,a{color:var(--accent)}
+.link:hover{text-decoration:underline}
+.link,.quiet{font-size:14px}
+.row{justify-content:space-between;gap:10px;flex-wrap:wrap}
+main{padding:32px 0 56px}
+.port{gap:8px;color:var(--muted);font-size:13px}
+.port::before{content:'';width:8px;height:8px;background:var(--accent);border-radius:50%}
+.setup{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;margin:20px 0 32px}
+.panel,.setup>section{min-width:0;background:var(--base);border:1px solid var(--line);border-radius:5px}
+.setup>section{display:flex;flex-direction:column}
+.setup h2{display:flex;align-items:center;gap:12px;font-size:16px;background:var(--soft);border-bottom:1px solid var(--line);padding:13px 20px;border-radius:5px 5px 0 0}
+.num{color:var(--accent);font-size:14px;border-right:1px solid var(--line);padding-right:12px}
+#modes{display:grid;flex:1;grid-template-rows:repeat(6,1fr)}
+.mode{width:100%;text-align:left;padding:12px 18px;gap:13px;justify-content:flex-start;min-height:72px}
+.mode+.mode,.session+.session,details+details{border-top:1px solid var(--rule)}
+.mode:last-child,.session:last-child{border-radius:0 0 5px 5px}
+.mode:hover,.session:hover,.outline:hover{background:var(--soft)}
+.mode:focus-visible,.session:focus-visible{outline-offset:-3px}
+.mode[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 var(--accent)}
+.mode[aria-pressed=true] b{color:var(--accent)}
+.radio{width:17px;height:17px;border:1.5px solid var(--control);border-radius:50%;flex:none}
+.mode[aria-pressed=true] .radio{border:2px solid var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--tint)}
+.mode .copy{flex:1}
+.mode b{font-size:16px}
+.mode small,.duration{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.duration{white-space:nowrap;align-self:flex-start;margin-top:3px}
+form{padding:20px 22px;display:flex;flex-direction:column;gap:16px;flex:1}
+#guide{display:flex;flex-wrap:wrap;gap:12px 22px;border-bottom:1px solid var(--rule);padding-bottom:16px;margin:0}
+#guide>div{flex:1 1 auto}
+dt,.stats>div,th,.columns{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+dd{font-size:17px;font-weight:bold;margin:3px 0 0}
+label{font-weight:bold;font-size:14px}
+input,select{background:var(--base);border:1px solid var(--control);padding:10px 12px;border-radius:3px;width:100%;margin-top:7px;font-size:16px;font-weight:400}
+input::placeholder{color:var(--muted)}
 #custom{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-#last{margin-top:6px;font-size:13px;color:var(--muted)}#last button{font-size:13px}
-#notice,.info,.alert{padding:10px 13px;background:#f1f5fd;color:#405371;font-size:14px;border-radius:9px}
+#last{margin-top:6px;font-size:13px;color:var(--muted)}
+#last:empty{display:none}
+#last button{font-size:13px}
+#notice,.info,.alert{color:var(--muted);font-size:14px}
 #notice{margin:0}
-.alert{background:#fff2d9;color:#834314;border:1px solid #f7d7a8;margin:14px 0}
-#error{background:#ffebeb;color:#9b2727;border-color:#eeb7b7}
-.primary,.outline{background:var(--blue);color:white;padding:12px 20px;border-radius:9px;min-height:46px;text-decoration:none}
-.primary:hover{background:#2446a7}
+#sleepTip{padding:10px 12px;background:var(--soft);font-size:14px;color:var(--muted);border-left:2px solid var(--accent)}
+#sleepTip b{color:var(--ink)}
+.alert{background:var(--warning-bg);color:var(--warning);border-left:3px solid var(--warning);margin:14px 0;padding:12px}
+#error{background:var(--error-bg);color:var(--error);border-color:var(--error)}
+.primary,.outline{border-radius:3px;padding:11px 18px;min-height:44px}
+.primary{background:var(--accent);color:var(--on-accent)}
+.primary:hover{background:var(--hover)}
 form .primary{width:100%;margin-top:auto;font-size:16px}
-.outline{background:white;border:1px solid #d2dced;color:#2f4370;font-size:14px;min-height:38px;padding:8px 13px}
-.list{margin:13px 0 22px;overflow:hidden}
-.session{display:flex;justify-content:flex-start;gap:14px;text-align:left;width:100%;padding:14px 19px}
-.session:hover{background:#f6f9ff}.session+.session,details+details{border-top:1px solid #e2e6ee}
-.session>.link{margin-left:auto;display:flex;align-items:center;gap:4px}
-.faq{padding:6px 24px;margin:20px 0}summary{font-weight:600;cursor:pointer}details{padding:16px 0}
-.list>p{padding:20px;margin:0}
-#frame iframe{width:100%;height:clamp(760px,88vh,1200px);border:none;border-radius:14px;background:#101b2a}
-#running{margin:12px 0 18px}
-#running b{font-size:20px}
-#running a{font-weight:600}
+.outline{background:var(--base);border:1px solid var(--control);font-size:14px;padding:8px 12px;min-height:38px}
+.list{margin:12px 0 22px}
+.list>p{padding:18px;margin:0}
+.columns,.session{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 18px;align-items:center;text-align:left;gap:12px;padding:12px 20px;width:100%}
+.columns{background:var(--soft);padding-block:9px;border-bottom:1px solid var(--line);border-radius:5px 5px 0 0}
+.session{font-weight:400;font-size:14px}
+.session b{font-size:15px}
+.session svg,.saved{color:var(--accent)}
+.faq{padding:0 20px;margin:20px 0}
+summary{font-weight:bold}
+details{padding:16px 0}
+details p{max-width:86ch}
+#frame iframe{width:100%;height:clamp(760px,88vh,1200px);border:none;background:var(--soft)}
+#running{margin:12px 0 18px;overflow-wrap:anywhere}
+#running b{font-size:18px}
+#running a{font-weight:bold}
 #report{margin:16px 0 24px}
-#report .panel{padding:23px;margin:15px 0}
-#report h3{margin-bottom:5px}#report .conclusion{border-left:5px solid #228673}#report .warn{border-left-color:#d58732}
-#report .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0}
-.stats>div{padding:14px;color:var(--muted);background:#f3f6fa;font-size:14px;border-radius:10px}
-.stats b{display:block;font-size:23px;color:var(--ink)}
-.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:11px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-th{color:var(--muted);font-size:13px}td[data-grade]{font-weight:600;color:#a15116}td[data-grade=PASS]{color:#10715c}
-@media(max-width:910px){.setup{grid-template-columns:1fr 1fr;gap:16px}.mode{padding:11px;gap:10px}form{padding:18px}.hero div{width:61%}.land{width:60%}.hero{padding:24px}.hero p{max-width:340px}.inner,main{width:94%}nav{margin-left:15px}}
-@media(max-width:740px){.setup{grid-template-columns:1fr}.inner{height:auto;flex-wrap:wrap;padding:14px 0 0;gap:5px}.inner,main{width:92%}nav{order:3;width:100%;height:45px;margin:0;gap:26px}.brand{font-size:19px}.hero{padding:22px 20px 110px}.hero div{width:100%}.hero p{font-size:14px}.land{width:100%;height:115px;top:auto;bottom:0;mask-image:linear-gradient(transparent,#000 35%)}main{padding-top:16px}.row{flex-wrap:wrap;gap:6px}.setup{margin:16px 0 22px}.session{padding:12px;gap:10px}.session>.link{font-size:0}#report .panel{padding:16px}.mode b{font-size:15px}#report .stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}.panel{min-width:0}.mode small{line-height:1.4}#frame iframe{height:1250px}}
-#report p .link{display:block;margin-top:6px}
+#report .panel{padding:22px;margin:16px 0}
+#report .conclusion{border-top:3px solid var(--accent)}
+#report .warn{border-top-color:var(--warning)}
+.stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1px;margin:20px 0;background:var(--line);border:1px solid var(--line)}
+.stats>div{padding:12px 14px;background:var(--soft);display:flex;flex-direction:column}
+.stats b{margin-top:auto;font-size:21px;color:var(--ink);text-transform:none;letter-spacing:0}
+.scroll{overflow:auto;margin:12px 0}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th,td{padding:10px;border-bottom:1px solid var(--rule)}
+th{background:var(--soft)}
+tr:hover td{background:var(--soft)}
+.rates :is(th,td){text-align:right}
+.rates :is(th,td):nth-child(3),.rates :is(th,td):nth-child(4){text-align:left}
+td[data-grade]{font-weight:bold;color:var(--warning)}
+td[data-grade=PASS]{color:var(--accent)}
+td[data-grade=FAIL]{color:var(--error)}
 td:nth-child(3):last-child{white-space:normal;min-width:180px}
-@media(min-width:741px) and (max-height:800px){main{padding-top:14px}.hero{padding:20px 30px}.setup{margin:16px 0 23px}}
+#report p .link{display:block;margin-top:6px}
+@media(max-width:960px){
+  .setup{gap:14px;grid-template-columns:1fr 1fr}
+  .mode{padding:10px 12px;gap:10px}
+  form{padding:16px}
+  #guide{column-gap:14px}
+  dd{font-size:15px}
+  .columns,.session{grid-template-columns:1.5fr 1fr .8fr .8fr 18px}
+}
+@media(max-width:780px){
+  .inner{height:auto;flex-wrap:wrap;padding:12px 0 0;gap:4px}
+  nav{order:3;width:100%;height:44px}
+  main{padding-top:20px}
+  h1{font-size:23px}
+  .setup{grid-template-columns:1fr;margin:14px 0 24px}
+  .setup h2{padding:10px 14px}
+  .mode{min-height:60px}
+  .mode b{font-size:15px}
+  .mode small{line-height:1.35}
+  .columns{display:none}
+  .session{grid-template-columns:auto 1fr auto 16px;gap:2px 8px;padding:12px;font-size:13px}
+  .session b{grid-column:1/3}
+  .session .status{grid-column:3;grid-row:1/3}
+  .session svg{grid-column:4;grid-row:1/3}
+  #report .panel{padding:14px}
+  .stats{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats>div:first-child:nth-last-child(3){grid-column:1/-1}
+  .stats>div{padding:10px;letter-spacing:0}
+  .stats b{font-size:18px}
+  #frame iframe{height:1250px}
+}
+@media(max-width:680px){
+  table,tbody{display:block}
+  thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  tbody tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding:6px 0}
+  tbody tr:nth-child(even){background:var(--soft)}
+  #report td{min-width:0;text-align:left;border:0;padding:5px 8px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+  td:nth-child(3):last-child{grid-column:1/-1}
+  td::before{content:attr(data-label);display:block;font-size:12px;color:var(--muted);font-weight:400}
+}
+@media(max-width:460px){
+  .brand{font-size:16px;gap:6px}
+  .brand svg{width:25px}
+  .actions{gap:14px}
+  .actions #theme{font-size:13px;gap:6px}
+  .quiet{gap:4px}
+}
+@media(max-width:365px){
+  .brand svg,.quiet svg{display:none}
+  .actions{gap:10px}
+}
+@media(max-width:420px){
+  .port{font-size:12px}
+  .mode{min-height:52px}
+  .mode small{display:none}
+  .duration{align-self:center;margin:0}
+  .link,label{font-size:13px}
+  .setup h2{font-size:15px}
+  form{gap:13px;padding:14px}
+  #custom{gap:8px}
+  #guide{gap:10px}
+  dd{font-size:14px}
+  .session b{font-size:14px}
+}
 </style></head><body data-api="/@KEY@/">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="visor" viewBox="0 0 24 24"><path d="M3 7Q4 5 7 5h10q3 0 4 2l1 8q0 4-4 4h-1l-4-4h-2l-4 4H6q-4 0-4-4z"/><path d="M7 10h2m6 0h2"/></symbol>
-<symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
-<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
-<symbol id="bars" viewBox="0 0 24 24"><path d="M4 20v-4M9 20v-9m6 9V7m5 13V3" stroke-width="3"/></symbol>
-<symbol id="speed" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3Z"/><path d="m12 14 5-6"/><circle cx="12" cy="14" r="1"/></symbol>
-<symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v3m-5 0h10"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
 <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
 <symbol id="off" viewBox="0 0 24 24"><path d="M12 2v9M6 5a9 9 0 1 0 12 0"/></symbol>
-<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2 5q0-2 2-2h6l2 3h8q2 0 2 2v10q0 2-2 2H4q-2 0-2-2z"/></symbol>
 </defs></svg>
-<header><div class="inner"><div class="brand"><span><svg><use href="#visor"/></svg></span>VR Link Check</div>
-<nav aria-label="Main"><button data-page="start" aria-current="page">Test setup</button><button data-page="history">Results</button><button data-page="help">Help</button></nav>
-<button class="quiet" id="exit"><svg><use href="#off"/></svg>Exit</button></div></header>
+<header><div class="inner"><div class="brand"><svg aria-hidden="true"><use href="#visor"/></svg>VR Link Check</div>
+<nav aria-label="Main"><button data-page="start" aria-current="page">Setup</button><button data-page="history">Results</button><button data-page="help">Help</button></nav>
+<div class="actions">@SWITCH@<button class="quiet" id="exit"><svg><use href="#off"/></svg>Exit</button></div></div></header>
 <main>
 <div id="error" class="alert" role="alert" hidden></div>
 <section id="start">
-<div class="hero">
-<svg class="land" viewBox="0 0 740 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-<defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#34376e"/><stop offset=".35" stop-color="#916faa"/><stop offset=".63" stop-color="#fb998a"/><stop offset="1" stop-color="#ffd394"/></linearGradient>
-<linearGradient id="haze"><stop stop-color="#172342"/><stop offset=".48" stop-color="#172342" stop-opacity="0"/></linearGradient>
-<linearGradient id="light" x2="0" y2="1"><stop stop-color="#fff3b3"/><stop offset="1" stop-color="#ffaf62"/></linearGradient>
-<path id="pine" d="M0 0 -8 20 -5 19 -13 33 -8 31 -17 46 -10 44 -21 61 -3 58 -3 67 3 67 3 58 20 61 10 44 16 46 8 31 12 33 5 18 8 20Z"/>
-</defs>
-<path fill="url(#sky)" d="M0 0H740V200H0z"/>
-<g fill="#ffdaaf" opacity=".4"><path d="m250 68 110-4 58 4zm263 13 115-4 52 5zm-121-31 48-2 16 2z"/><circle cx="353" cy="16" r="1.4"/><circle cx="511" cy="30" r="1.6"/><circle cx="551" cy="15" r="1"/><circle cx="593" cy="41" r="1"/></g>
-<circle cx="464" cy="99" r="57" fill="#ffbf83" opacity=".19"/><circle cx="464" cy="99" r="45" fill="url(#light)"/>
-<path d="M0 140 279 56 377 104 412 89 462 127 519 91 553 102 621 42 687 90 740 73V200H0Z" fill="#886696"/>
-<path d="m518 92 35 10 68-60-37 61 22-11-12 20-73 26z" fill="#bb7793"/>
-<path d="M0 122 257 35 332 92 355 84 418 124 444 133 502 117 524 118 607 72 664 99 740 62V200H0Z" fill="#565286"/>
-<path d="M0 108 165 41 260 78 297 72 349 119 422 135 500 132 610 95 630 98 740 36V200H0Z" fill="#343862"/>
-<path d="M0 102 186 62 329 132 463 141 552 136 704 91 740 84V200H0Z" fill="#172442"/>
-<g fill="#202c4d"><use href="#pine" transform="translate(240 133) scale(0.22)"/><use href="#pine" transform="translate(249 114) scale(0.50)"/><use href="#pine" transform="translate(258 80) scale(1.01)"/><use href="#pine" transform="translate(267 72) scale(1.13)"/><use href="#pine" transform="translate(276 100) scale(0.72)"/><use href="#pine" transform="translate(285 130) scale(0.27)"/><use href="#pine" transform="translate(294 126) scale(0.32)"/><use href="#pine" transform="translate(303 97) scale(0.76)"/><use href="#pine" transform="translate(312 80) scale(1.01)"/><use href="#pine" transform="translate(321 97) scale(0.76)"/><use href="#pine" transform="translate(330 127) scale(0.32)"/><use href="#pine" transform="translate(339 137) scale(0.17)"/><use href="#pine" transform="translate(348 121) scale(0.40)"/><use href="#pine" transform="translate(357 103) scale(0.67)"/><use href="#pine" transform="translate(366 107) scale(0.61)"/><use href="#pine" transform="translate(375 127) scale(0.32)"/><use href="#pine" transform="translate(384 141) scale(0.11)"/><use href="#pine" transform="translate(393 137) scale(0.17)"/><use href="#pine" transform="translate(402 126) scale(0.33)"/><use href="#pine" transform="translate(530 119) scale(0.43)"/><use href="#pine" transform="translate(542 123) scale(0.37)"/><use href="#pine" transform="translate(554 137) scale(0.17)"/><use href="#pine" transform="translate(566 138) scale(0.15)"/><use href="#pine" transform="translate(578 117) scale(0.46)"/><use href="#pine" transform="translate(590 94) scale(0.81)"/><use href="#pine" transform="translate(602 95) scale(0.80)"/><use href="#pine" transform="translate(614 119) scale(0.44)"/><use href="#pine" transform="translate(626 134) scale(0.20)"/><use href="#pine" transform="translate(638 115) scale(0.49)"/><use href="#pine" transform="translate(650 81) scale(1.01)"/><use href="#pine" transform="translate(662 72) scale(1.14)"/><use href="#pine" transform="translate(674 99) scale(0.73)"/><use href="#pine" transform="translate(686 130) scale(0.28)"/><use href="#pine" transform="translate(698 126) scale(0.32)"/><use href="#pine" transform="translate(710 93) scale(0.81)"/><use href="#pine" transform="translate(722 71) scale(1.16)"/><use href="#pine" transform="translate(734 85) scale(0.94)"/><use href="#pine" transform="translate(746 120) scale(0.42)"/></g>
-<path d="M230 200Q299 170 451 148Q479 143 430 138Q484 140 493 148L718 200Z" fill="#e98780"/>
-<path d="M264 200Q333 164 457 148Q480 143 432 138Q484 140 487 148L681 200Z" fill="#424568"/>
-<path d="M376 200Q383 175 467 148Q483 142 437 138M563 200 478 148" stroke="#ffe3ab" fill="none" stroke-dasharray="18 10 9 6 4 3 2 2" stroke-width="2.4"/>
-<g fill="#111c36"><use href="#pine" transform="translate(730 15) scale(2.5)"/><use href="#pine" transform="translate(665 53) scale(1.65)"/><use href="#pine" transform="translate(604 92) scale(1.1)"/><use href="#pine" transform="translate(292 40) scale(2)"/><use href="#pine" transform="translate(331 81) scale(1.15)"/></g>
-<path fill="url(#haze)" d="M0 0H740V200H0z"/></svg>
-<div><h1>Check your VR connection</h1><p>Test your headset before you play, or monitor a game to find out what happened during a freeze.</p></div>
-</div>
+<div class="row"><h1>Test setup</h1><span class="port" id="port" hidden></span></div>
 <div id="busy" class="alert" hidden></div>
 <div class="setup">
-<section><h2><span class="num">1</span>Choose a test</h2><div id="modes"></div></section>
-<section><h2><span class="num">2</span>Get ready</h2>
-<form id="setupForm" class="panel">
-<div id="guide"></div>
-<div id="ipBlock"><div class="row"><label for="ip">Headset IP address</label><button type="button" class="link" id="findIp" aria-expanded="false">Where do I find it?</button></div>
-<p class="info" id="ipHelp" hidden>On your Quest, open Quick Settings → Wi-Fi. Select your connected network and look for the IPv4 address in its details. Use the four numbers separated by dots.</p>
-<input id="ip" type="text" placeholder="Enter address from headset" maxlength="15" inputmode="decimal" autocomplete="off" aria-describedby="last">
+<section><h2><span class="num">01</span>Choose a test</h2><div id="modes"></div></section>
+<section><h2><span class="num">02</span>Test settings</h2>
+<form id="setupForm">
+<dl id="guide" aria-live="polite"></dl>
+<div id="pairBlock">
+<label for="pairMode">Connect headset</label>
+<select id="pairMode"><option value="scan">QR code or 3-digit code</option><option value="ip">Enter headset IP address</option></select>
+<p class="info" id="pairHint">Scan the QR or open the PC address in the headset browser. Bookmark it once and enter just three digits next time.</p>
+</div>
+<div id="ipBlock"><div class="row"><label for="ip">Headset IP address</label><button type="button" class="link" aria-controls="ipHelp" id="findIp" aria-expanded="false">Find IP address</button></div>
+<p class="info" id="ipHelp" hidden>Open Wi-Fi settings in the headset. Select the connected network and find its IPv4 address. Use the four numbers separated by dots.</p>
+<input id="ip" type="text" placeholder="e.g. 192.168.1.42" maxlength="15" inputmode="decimal" autocomplete="off" aria-describedby="ipHelp last">
 <div id="last"></div></div>
-<div id="custom" hidden><label>Speed in Mbps<input id="mbps" type="number" min="5" max="250" value="150"></label><label>Duration<select id="duration"><option value="60">1 minute</option><option selected value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div>
+<div id="custom" hidden><label>Speed (Mbps)<input id="mbps" required type="number" min="5" max="250" value="150"></label><label>Duration<select id="duration"><option value="60">1 minute</option><option selected value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div>
+<label id="timerBlock" hidden>Stop recording<select id="timer"><option value="0">When I click Finish</option><option value="60">After 1 minute</option><option value="300">After 5 minutes</option><option value="600">After 10 minutes</option><option value="1800">After 30 minutes</option></select></label>
 <p id="notice"></p>
+<div id="sleepTip" hidden><b>Taking the headset off?</b> Extend its sleep delay beyond the test duration. Try a 75-second Quick check with it off first. The browser can’t override automatic sleep.</div>
 <button class="primary" type="submit" id="go"></button>
 </form></section>
 </div>
@@ -162,10 +222,11 @@ td:nth-child(3):last-child{white-space:normal;min-width:180px}
 <div id="running" role="status"></div><div id="frame"></div></section>
 <section id="help" hidden><h1>Help</h1><p>Start with a quick check. Use game monitoring to investigate a freeze during play.</p>
 <div class="panel faq">
-<details open><summary>How do I connect my Quest?</summary><p>Connect the PC and headset to the same trusted home network. On the Quest, open Quick Settings → Wi-Fi and select your connected network. Find its IPv4 address, then enter it on the PC. This address can change.</p><p>For a connection test, start the sender on the PC. In the Quest browser, type the receiver address shown by the PC, including http:// and the port. Choose <b>Start with audio</b> within five minutes.</p></details>
+<details open><summary>Using a wired headset?</summary><p>Choose <b>Wired VR</b> for Pimax, Valve Index or other PC headsets. Start monitoring and play as usual. SteamVR supplies timing data when active. If you use Pimax OpenXR directly, you can still check Windows device changes and available Pimax logs. No headset browser or Wi-Fi setup needed.</p></details>
+<details open><summary>How do I connect a wireless headset?</summary><p>Use the same trusted local network. Choose <b>QR code or 3-digit code</b> and start the sender. Use the headset’s QR scanner to scan your physical monitor, or open the PC address in the headset browser. Bookmark the keypad and tap the three digits shown on the PC. After three wrong tries, scan the QR or start a new test. Keep the link private. The first browser to pair becomes the receiver. Choose <b>Start with audio</b> within five minutes.</p><p>If your headset can’t scan, you can also select <b>Enter headset IP address</b> before starting. Find the IPv4 address in the headset’s Wi-Fi settings. The headset browser needs WebRTC video, audio and playback statistics.</p></details>
 <details><summary>Should I close SteamVR?</summary><p>For a connection test, exit SteamVR and Steam Link normally to avoid competing traffic. For game monitoring, use Steam Link and play as usual. The monitor records in the background.</p></details>
 <details><summary>What if the receiver won’t open?</summary><p>Check the headset address and receiver address separately. Type the PC’s receiver address in the headset browser, including the port. Check that both devices use the same local network and that the browser allows local connections. Avoid guest Wi-Fi. Retry with a new session if pairing timed out.</p></details>
-<details><summary>Can I take the headset off?</summary><p>For playback checks, keep it on. The Quest may turn off its display or suspend the browser when removed. If measurements keep arriving, the test can still grade bandwidth. Sleep can also cause game stream resets.</p></details>
+<details><summary>Can I take the headset off?</summary><p>Try a Quick check with the headset set down before a long run. Increase the automatic sleep delay beyond the test duration and restore it afterward. On Quest, look for <b>Settings → Power → Auto Sleep</b>. A removal sensor can still suspend the display or browser.</p><p>The PC shows the wake lock status. A browser wake lock cannot override the headset. If the page is hidden, bandwidth can still be graded while samples arrive. Playback may be inconclusive. If measurements stop, completed steps are saved.</p></details>
 <details><summary>How do I investigate a freeze?</summary><p>Start game monitoring. Click <b>Mark freeze</b> when convenient. Select a marker or reset in the timeline to review the previous five seconds. Click <b>Finish</b> to save. Look for a pattern across several incidents. A slow ping or a busy GPU alone cannot prove a cause.</p></details>
 <details><summary>Where does my data go?</summary><p>Recordings stay in the local data folder. Raw files may contain network addresses. Keep them private. The launcher uses the PC browser, and the connection test streams a generated scene and tones to the selected headset. It does not record your screen or microphone.</p></details>
 </div><button class="primary" data-page="start">Back to setup</button></section>

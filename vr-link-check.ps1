@@ -1,8 +1,8 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Position=0,Mandatory)]
-    [ValidateSet('watch','report','load','stress','monitor','ui')][string]$Mode,
+    [Parameter(Position=0)]
+    [ValidateSet('watch','report','load','stress','monitor','wired','ui')][string]$Mode='ui',
     [ipaddress]$Headset,
     [ValidateRange(1,60000)][int]$HighMs=50,
     [ValidateRange(0,86400)][int]$Seconds=0,
@@ -13,10 +13,12 @@ param(
     [Alias('Bitrate')][ValidateRange(5,250)][int]$Mbps=75,
     [ValidateRange(1024,65535)][int]$Port=8787,
     [switch]$Preview,
+    [switch]$Pair,
     [switch]$Sweep,
     [ValidateRange(1,1440)][int]$Minutes=1,
     [string]$DataDir=(Join-Path $PSScriptRoot 'data'),
     [string]$LogDir,
+    [string]$PimaxLogDir,
     [Parameter(ValueFromRemainingArguments)][string[]]$Extra
 )
 $ErrorActionPreference = 'Stop'
@@ -37,15 +39,24 @@ function Resolve-LocalDirectory([string]$Path) {
 }
 $DataDir = Resolve-LocalDirectory $DataDir
 if ($Preview -and $Mode -ne 'stress') { throw '-Preview applies to stress only.' }
+if ($Pair -and ($Mode -ne 'stress' -or $Preview -or $Headset)) {
+    throw 'Use stress -Pair without -Preview or -Headset.'
+}
 if ($Sweep -and ($Mode -ne 'stress' -or $PSBoundParameters.ContainsKey('Mbps'))) {
     throw 'Use -Sweep with stress only, without -Mbps or -Bitrate.'
 }
-if ($Mode -eq 'ui') {
+# A bare stress command opens the guide. Keep explicit test options on the CLI.
+if ($Mode -eq 'ui' -or ($Mode -eq 'stress' -and $PSBoundParameters.Count -eq 1)) {
     . "$PSScriptRoot/lib/Launcher.ps1"
     Start-LinkLauncher $DataDir $Port
     return
 }
-$link = if (!$Preview) { Get-DefaultLink }
+if ($Mode -eq 'wired' -and $Headset) { throw 'Wired monitoring needs no -Headset address.' }
+if ($PimaxLogDir) {
+    if ($Mode -ne 'wired') { throw '-PimaxLogDir applies to wired only.' }
+    $PimaxLogDir=Resolve-LocalDirectory $PimaxLogDir
+}
+$link = if (!$Preview -and $Mode -ne 'wired') { Get-DefaultLink }
 if ($Mode -eq 'report') {
     if ($From -ge $To) { throw '-From must precede -To.' }
     if (!$LogDir) { $LogDir = Find-SteamLogs }
@@ -66,11 +77,11 @@ if ($Mode -eq 'report') {
         if (!$Preview -and !$link) { throw 'No unambiguous IPv4 default gateway found.' }
         . "$PSScriptRoot/lib/Stress.ps1"
         $targets = if ($Sweep) { 50,100,150,200,250 } else { $Mbps }
-        Start-LinkStress $link $Headset $DataDir $targets $Seconds $Port $Preview $HighMs
+        Start-LinkStress $link $Headset $DataDir $targets $Seconds $Port $Preview $HighMs -Pair:$Pair
         return
     }
-    if (!$link) { throw 'No unambiguous IPv4 default gateway found.' }
-    if ($Mode -eq 'monitor') {
+    if (!$link -and $Mode -ne 'wired') { throw 'No unambiguous IPv4 default gateway found.' }
+    if ($Mode -in 'monitor','wired') {
         if ($PSBoundParameters.ContainsKey('Minutes')) {
             if ($Seconds) { throw 'Choose -Seconds or -Minutes.' }
             $Seconds=$Minutes*60
@@ -78,7 +89,7 @@ if ($Mode -eq 'report') {
         if (!$LogDir) { $LogDir=Find-SteamLogs }
         if ($LogDir) { $LogDir=Resolve-LocalDirectory $LogDir }
         . "$PSScriptRoot/lib/Monitor.ps1"
-        Start-VrMonitor $link $Headset $DataDir $LogDir $Seconds $HighMs $Port
+        Start-VrMonitor $link $Headset $DataDir $LogDir $Seconds $HighMs $Port -Wired:($Mode -eq 'wired') -PimaxLogDir $PimaxLogDir
         return
     }
     if ($Mode -eq 'watch') { Start-LinkWatch $link $Headset $DataDir $HighMs $Seconds }

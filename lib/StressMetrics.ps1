@@ -21,10 +21,15 @@ function ConvertTo-StressSample($Data) {
 
 function Get-StressResult($Samples, [int]$Target, [int]$Seconds, [bool]$Complete) {
     $ms = $media = $fill = $received = $lost = $frames = $audioGaps = $maxGap = 0L
-    $hidden = $visibleGap = $visibleSilence = 0
+    $hidden = $firstHidden = $withPlayback = $count = $visibleGap = $visibleSilence = 0
     $jitter = [Collections.Generic.List[long]]::new()
     foreach ($s in $Samples) {
-        if ($s.ReceiverHidden) { $hidden++ }
+        $count++
+        if ($s.Frames -and $s.Audio) { $withPlayback++ }
+        if ($s.ReceiverHidden) {
+            if (!$hidden) { $firstHidden = $count }
+            $hidden++
+        }
         else {
             if ($s.FrameGapMs -ge 500) { $visibleGap++ }
             if (!$s.Audio) { $visibleSilence++ }
@@ -63,7 +68,11 @@ function Get-StressResult($Samples, [int]$Target, [int]$Seconds, [bool]$Complete
     [pscustomobject]@{
         Bandwidth=$bandwidth
         Playback=$playback
+        SampleCount=$count
+        PlaybackSamples=$withPlayback
+        FirstHiddenSample=$firstHidden
         HiddenIntervals=$hidden
+        LostPackets=$lost
         Reasons=$issues
         Seconds=[math]::Round($ms/1000,2)
         Mbps=[math]::Round($rate,2)
@@ -76,11 +85,41 @@ function Get-StressResult($Samples, [int]$Target, [int]$Seconds, [bool]$Complete
     }
 }
 
+function Get-PlaybackVisibility($Steps,[bool]$Preview) {
+    $affected = @($Steps | Where-Object HiddenIntervals)
+    if (!$affected.Count) { return }
+    $total = ($Steps | Measure-Object SampleCount -Sum).Sum
+    $hidden = ($affected | Measure-Object HiddenIntervals -Sum).Sum
+    $both = ($Steps | Measure-Object PlaybackSamples -Sum).Sum
+    $locations = foreach ($step in $affected) {
+        if ($step.HiddenIntervals -eq 1) { "$($step.Target) Mbps, sample $($step.FirstHiddenSample)" }
+        else { "$($step.Target) Mbps, $($step.HiddenIntervals) samples" }
+    }
+    $device = if ($Preview) { 'receiver' } else { 'headset' }
+    $cause = if ($affected.LegacyVisibility -contains $true) {
+        'This older recording reports a hidden page without exact timing. Samples with incoming media but no video frames are estimates.'
+    } else { "The $device browser reported that the page was hidden or paused." }
+    $coverage = if ($total -eq 1) { 'the only sample' } else { "$hidden of $total samples" }
+    $evidence = if ($both -eq $total) {
+        'The browser detected audio and video in every sample, but it cannot confirm continuous playback while hidden.'
+    } else { "The browser detected both audio and video in $both of $total samples." }
+    if (!($Steps | Where-Object { $_.LostPackets -or $null -eq $_.Loss })) {
+        $evidence += ' No media packet loss was recorded.'
+    }
+    $retry = if ($Preview) { 'To verify playback, repeat PC preview with the sender and receiver visible in separate windows.' }
+        elseif ($affected.Count -eq 1) { "To verify playback at $($affected[0].Target) Mbps, run a fixed speed test. Wear the headset and keep the test page in front." }
+        else { 'To verify playback, repeat the test while wearing the headset. Keep the test page in front until it finishes.' }
+    [pscustomobject]@{
+        Explanation="$cause Playback could not be verified for $coverage ($($locations -join ' / '))."
+        Evidence=$evidence
+        Retry=$retry
+    }
+}
+
 function Write-StressSample($Session,$Row) {
     $s = $Session
     if ($s.Samples.Count -ge $s.Seconds) { throw 'Too many samples' }
-    if ($s.ReceiverWake -in 'hidden','frozen' -or $s.HiddenSinceSample) { $Row.ReceiverHidden = 1 }
-    $s.HiddenSinceSample = $false
+    # Wake notifications can arrive late. The receiver measures visibility with the media deltas.
     $s.Samples.Add($Row)
     $time = [datetimeoffset]::Now.ToString('o')
     $s.Log.WriteLine("$time,$($s.Kind),$($s.Target),$($s.StageSeconds),$($Row.MediaBytes),$($Row.FillBytes),$($Row.Received),$($Row.Lost),$($Row.JitterUs),$($Row.Frames),$($Row.FrameGapMs),$($Row.Audio),$($Row.Ms),$($Row.ReceiverHidden),,")
@@ -139,9 +178,14 @@ function Close-StressRun($Session,[bool]$Complete,[string]$Reason='') {
     }
     $result.Reasons = @(
         if ($Reason) { $Reason }
-        if ($result.HiddenIntervals) { 'Receiver hidden or suspended. Playback could not be verified during those intervals.' }
         foreach ($stage in $s.Stages) {
             if ($stage.Reasons.Count) { "$($stage.Target) Mbps | $($stage.Reasons -join ', ')" }
+        }
+        if ($result.HiddenIntervals) {
+            $visibility = Get-PlaybackVisibility $s.Stages ($s.Kind -eq 'Preview')
+            $visibility.Explanation
+            $visibility.Evidence
+            if ($result.Playback -eq 'INCONCLUSIVE') { $visibility.Retry }
         }
     )
     $result | Add-Member NoteProperty Stages $s.Stages
@@ -192,13 +236,14 @@ function Read-StressTimeline($Directory,[datetime]$From,[datetime]$To,[string]$S
                         if ($StageFile) {
                             $r | Add-Member NoteProperty Target ([int]$c[2])
                             $r | Add-Member NoteProperty Kind $c[1]
+                            $r | Add-Member NoteProperty LegacyVisibility $legacyHidden
                             $rows.Clear()
                             $r
                             continue
                         }
                         $loss = if ($null -eq $r.Loss) { 'n/a' } else { "$($r.Loss)%" }
                         $jitter = if ($null -eq $r.JitterMs) { 'n/a' } else { "$($r.JitterMs) ms" }
-                        $detail = if ($r.HiddenIntervals) { 'receiver visibility limited' }
+                        $detail = if ($r.HiddenIntervals) { "playback unverified in $($r.HiddenIntervals) of $($r.SampleCount) samples" }
                                   else { "max video gap $($r.MaxGapMs) ms | audio gaps $($r.AudioGaps)" }
                         @{Time=$last; Text="$label | bandwidth $($r.Bandwidth) | playback $($r.Playback) | $($r.Seconds) s | received $($r.Mbps) Mbps, media $($r.MediaMbps) Mbps | loss $loss | jitter p95 $jitter | $detail"}
                     }
@@ -227,6 +272,7 @@ function Read-StressTimeline($Directory,[datetime]$From,[datetime]$To,[string]$S
                     $r = Get-StressResult $rows ([int]$c[2]) ([int]$c[3]) $false
                     $r | Add-Member NoteProperty Target ([int]$c[2])
                     $r | Add-Member NoteProperty Kind $c[1]
+                    $r | Add-Member NoteProperty LegacyVisibility $legacyHidden
                     $r
                 } else {
                     @{Time=$last; Text="$label | INCOMPLETE or in progress"}

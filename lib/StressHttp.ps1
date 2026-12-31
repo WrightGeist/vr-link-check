@@ -1,15 +1,39 @@
-# Single session. Two fixed pages, no file mapping, CORS, external resources or arbitrary peers.
+. "$PSScriptRoot/Theme.ps1"
+
+# Single session. Fixed pages, no file mapping, CORS, external resources or arbitrary peers.
 # Use TCP directly to avoid machine-wide HTTP.sys URL reservations.
+function Get-StressAddress($Link,[ipaddress]$Destination) {
+    $peer=$Destination.GetAddressBytes()
+    foreach ($u in $Link.Nic.GetIPProperties().UnicastAddresses) {
+        if ($u.Address.AddressFamily -ne 'InterNetwork') { continue }
+        $own=$u.Address.GetAddressBytes()
+        $mask=$u.IPv4Mask.GetAddressBytes()
+        $same=$true
+        for ($i=0; $i -lt 4; $i++) {
+            if (($own[$i] -band $mask[$i]) -ne ($peer[$i] -band $mask[$i])) { $same=$false; break }
+        }
+        if ($same) { return $u.Address }
+    }
+}
+
 function Resolve-StressRoute($Header,$Local,$Session) {
+    if (!$Local -and $Session.Pair -and $Header -cmatch '^GET /([a-f0-9]{16})/? HTTP/1\.[01]\r?\n') {
+        return @{Key=$Matches[1]; Route='Page'}
+    }
     # Stable browser addresses. The page's <base> scopes scripts and requests to this run.
     if ($Header -cmatch '^GET / HTTP/1\.[01]\r?\n') {
+        if (!$Local -and $Session.Pair) { return @{Route='JoinPage'} }
         $key = if ($Local) { $Session.SenderKey } else { $Session.ReceiverKey }
         return @{Key=$key; Route='Page'}
+    }
+    if (!$Local -and $Session.Pair) {
+        if ($Header -cmatch '^GET /keypad HTTP/1\.[01]\r?\n') { return @{Route='Keypad'} }
+        if ($Header -cmatch '^POST /join HTTP/1\.[01]\r?\n') { return @{Route='POST join'} }
     }
     if ($Local -and $Session.Preview -and $Header -cmatch '^GET /receive/? HTTP/1\.[01]\r?\n') {
         return @{Key=$Session.ReceiverKey; Route='Page'}
     }
-    if ($Header -cnotmatch '^(GET|POST) /([a-f0-9]{10})/([a-z]+) HTTP/1\.[01]\r?\n') { throw 'Unknown path' }
+    if ($Header -cnotmatch '^(GET|POST) /([a-f0-9]{10}(?:[a-f0-9]{6})?)/([a-z]+) HTTP/1\.[01]\r?\n') { throw 'Unknown path' }
     @{Key=$Matches[2]; Route="$($Matches[1]) $($Matches[3])"}
 }
 
@@ -72,11 +96,51 @@ function Send-StressReply($Client,[string]$Body,[string]$Type='text/plain',$Stre
     if ($bytes.Length) { $stream.Write($bytes,0,$bytes.Length) }
 }
 
+function Confirm-StressPeer($s,[ipaddress]$Remote,$Route) {
+    # Recheck even sockets accepted before another browser completed pairing.
+    if ($s.PeerIP) {
+        if ($s.PeerIP -ne $Remote.ToString()) { throw 'Different receiver' }
+        return
+    }
+    if (!$s.Pair -or $s.Result -or $s.Clock.ElapsedMilliseconds -ge 300000) { throw 'Pairing expired' }
+    if ($Route -notin 'JoinPage','Keypad','POST join','Page','GET app','GET scene','POST pair') { throw 'Pair first' }
+    Assert-LanPeer $Remote $s.Link
+    if ([string](Get-StressAddress $s.Link $Remote) -ne $s.PcIP) { throw 'Wrong interface' }
+    # A link preview or prefetch must not claim the session. Only the receiver
+    # script's same-origin POST binds the observed socket address.
+    if ($Route -eq 'POST pair') { $s.PeerIP=$Remote.ToString() }
+}
+
+function Join-StressReceiver($s,[ipaddress]$Remote,[string]$Code) {
+    Confirm-StressPeer $s $Remote 'POST join'
+    # One guess budget across all sockets. The QR link remains usable.
+    if ($s.PeerIP -or !$s.Attempts) { return 'locked' }
+    if ($Code -cnotmatch '\A[0-9]{3}\z' -or $Code -cne $s.Pin) {
+        $s.Attempts--
+        if (!$s.Attempts) { return 'locked' }
+        return 'wrong'
+    }
+    $s.PeerIP=$Remote.ToString()
+    return "/$($s.ReceiverKey)"
+}
+
 function Invoke-StressRequest($Client,$Request,$Session) {
     $s = $Session
     $local = $Client.Client.LocalEndPoint.Address.Equals([ipaddress]::Loopback)
+    if (!$local -and $s.Pair -and $Request.Route -in 'JoinPage','Keypad','POST join') {
+        $remote=$Client.Client.RemoteEndPoint.Address
+        if ($Request.Route -eq 'POST join') {
+            Send-StressReply $Client (Join-StressReceiver $s $remote $Request.Body)
+        } else {
+            Confirm-StressPeer $s $remote $Request.Route
+            if ($Request.Route -eq 'JoinPage') { Send-StressReply $Client $s.JoinPage 'text/html; charset=utf-8' }
+            else { Send-StressReply $Client $s.Keypad 'application/javascript; charset=utf-8' }
+        }
+        return
+    }
     $sender = $local -and $Request.Key -ceq $s.SenderKey
     if (!$sender -and ($Request.Key -cne $s.ReceiverKey -or ($local -ne $s.Preview))) { throw 'Unknown session' }
+    if (!$local) { Confirm-StressPeer $s $Client.Client.RemoteEndPoint.Address $Request.Route }
     $role = if ($sender) { 'send' } else { 'receive' }
     $reply = ''
     $type = 'text/plain'
@@ -85,7 +149,21 @@ function Invoke-StressRequest($Client,$Request,$Session) {
         'Page' {
             $type = 'text/html; charset=utf-8'
             $peer = if ($sender) { $s.PeerIP } else { $s.PcIP }
-            $reply = $s.Page.Replace('@KEY@',$Request.Key).Replace('@URL@',$s.ReceiverUrl).Replace('@PEER@',$peer).Replace('@ROLE@',$role).Replace('@TARGET@',($s.Targets -join ',')).Replace('@STEAMVR@',[string]$s.SteamVR).Replace('@SECONDS@',[string]$s.Seconds).Replace('@KIND@',$s.Kind)
+            $qr=if ($sender -and !$s.Preview) { '<script src="qr"></script>' } else { '' }
+            $pin=if ($sender -and !$s.PeerIP) { $s.Pin }
+            $reply = $s.Page.Replace('@PIN@',[string]$pin).Replace('@QR@',$qr).Replace('@PAIR@',[string]$s.Pair).Replace('@KEY@',$Request.Key).Replace('@URL@',$s.ReceiverUrl).Replace('@PEER@',$peer).Replace('@ROLE@',$role).Replace('@TARGET@',($s.Targets -join ',')).Replace('@STEAMVR@',[string]$s.SteamVR).Replace('@SECONDS@',[string]$s.Seconds).Replace('@KIND@',$s.Kind)
+        }
+        'GET qr' {
+            if (!$sender) { throw 'Sender only' }
+            $type='application/javascript'; $reply=$s.QR
+        }
+        'POST pair' {
+            if ($sender -or !$s.Pair -or $s.Result -or $s.Started) { throw 'Invalid pairing' }
+            $reply='Paired'
+        }
+        'GET peer' {
+            if (!$sender -or !$s.PeerIP) { throw 'No paired receiver' }
+            $reply=$s.PeerIP
         }
         'GET app' { $type = 'application/javascript'; $reply = $s.App }
         'GET scene' { $type = 'application/javascript'; $reply = $s.Scene }
@@ -101,9 +179,7 @@ function Invoke-StressRequest($Client,$Request,$Session) {
         'POST wake' {
             if ($body -cnotin 'active','unsupported','denied','released','hidden','frozen','visible') { throw 'Invalid wake status' }
             if ($sender) { $s.SenderWake = $body } else { $s.ReceiverWake = $body }
-            if ($body -in 'hidden','frozen') {
-                if ($sender) { $s.SenderHidden = $true } else { $s.ReceiverHidden = $true; $s.HiddenSinceSample = $true }
-            }
+            if ($sender -and $body -in 'hidden','frozen') { $s.SenderHidden = $true }
         }
         'GET offer' { if (!$sender) { $reply = $s.Offer } }
         'GET answer' { if ($sender) { $reply = $s.Answer } }

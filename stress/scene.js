@@ -162,13 +162,13 @@ function makeScene(canvas, audio) {
       }
     }
     ctx.fillStyle='#11172bdd'; ctx.fillRect(42,38,262,94);
-    ctx.fillStyle='#77f4dc'; ctx.font='bold 18px system-ui';ctx.fillText('A/V   •   SYNC CHECK',61,69);
+    ctx.fillStyle='#77f4dc'; ctx.font='bold 18px monospace';ctx.fillText('A/V   •   SYNC CHECK',61,69);
     ctx.fillStyle='white';ctx.font='bold 34px monospace';ctx.fillText(t.toFixed(2).padStart(7,'0')+' s',60,111);
     const right=Math.floor(t)%2;
     for(let i=0;i<2;i++){
       ctx.globalAlpha=i===right ? 1 : .36;
       ctx.fillStyle='#0b1629';ctx.beginPath();ctx.arc(1100+i*80,84,33,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#78ffe2';ctx.font='bold 28px system-ui';ctx.fillText(i?'R':'L',1091+i*80,94);
+      ctx.fillStyle='#78ffe2';ctx.font='bold 28px monospace';ctx.fillText(i?'R':'L',1091+i*80,94);
     }
     ctx.globalAlpha=1;
     animation=requestAnimationFrame(draw);

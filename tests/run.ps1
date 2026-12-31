@@ -8,6 +8,30 @@ function Assert-Equal($Actual,$Expected,[string]$Label) {
     if ($Actual -ne $Expected) { throw "$Label expected [$Expected], got [$Actual]" }
     $script:checks++
 }
+$entry=Get-Command "$PSScriptRoot/../vr-link-check.ps1"
+$modeParameter=$entry.ParameterSets[0].Parameters | Where-Object Name -eq 'Mode'
+Assert-Equal $modeParameter.IsMandatory $false 'launcher does not prompt for a mode'
+
+# The local servers serve only bundled pages and scripts, without extra asset routes.
+$theme=Get-LinkTheme
+foreach ($view in 'ui','stress','monitor') {
+    $bundle=Get-LinkAssets "$PSScriptRoot/../$view"
+    Assert-Equal $bundle.Page.Contains($theme.Switch) $true "$view includes the theme switch"
+    Assert-Equal $bundle.Page.Contains($theme.Css) $true "$view includes both palettes"
+    Assert-Equal $bundle.App.StartsWith($theme.Js) $true "$view loads theme before app code"
+}
+
+# Reserve a loopback port without relying on other programs or starting a browser.
+$reserved=New-LauncherListener 0 8787
+try {
+    $busyPort=$reserved.LocalEndpoint.Port
+    $fallback=New-LauncherListener $busyPort 8787
+    try {
+        Assert-Equal $fallback.LocalEndpoint.Address ([ipaddress]::Loopback) 'launcher stays local'
+        Assert-Equal ($fallback.LocalEndpoint.Port -notin $busyPort,8787,0) $true 'launcher finds a free port'
+    } finally { $fallback.Stop() }
+} finally { $reserved.Stop() }
+
 $fixtures = "$PSScriptRoot/fixtures"
 $from = [datetime]'2026-12-09 22:00'
 $to = $from.AddMinutes(10)
@@ -124,6 +148,89 @@ foreach ($key in $lan.SenderKey,'dddddddddd') {
     try { Invoke-StressRequest $lanClient @{Key=$key; Route='GET state'} $lan } catch { $rejected = $_.Exception.Message -eq 'Unknown session' }
     Assert-Equal $rejected $true 'LAN receiver rejects sender and stale session keys'
 }
+$pairing=@{Pair=$true;Preview=$false;Link=$fakeLink;PcIP='192.0.2.21';PeerIP='';ReceiverKey='0123456789abcdef'
+    SenderKey=$lan.SenderKey;Clock=@{ElapsedMilliseconds=1000}}
+$route=Resolve-StressRoute "GET /0123456789abcdef HTTP/1.1`r`n" $false $pairing
+Assert-Equal $route.Route 'Page' 'QR URL opens the receiver'
+Assert-Equal $route.Key $pairing.ReceiverKey 'QR URL retains session key'
+Assert-Equal (Resolve-StressRoute "POST /0123456789abcdef/pair HTTP/1.1`r`n" $false $pairing).Route 'POST pair' 'scoped pairing route'
+Assert-Equal (Resolve-StressRoute $rootRequest $true $pairing).Key $lan.SenderKey 'PC sender remains on loopback'
+Assert-Equal ([string](Get-StressAddress $fakeLink $fakeLink.Gateway)) $pairing.PcIP 'QR address uses default gateway subnet'
+$join=Resolve-StressRoute $rootRequest $false $pairing
+Assert-Equal $join.Route 'JoinPage' 'LAN root opens keypad'
+Assert-Equal $join.ContainsKey('Key') $false 'LAN root cannot disclose pairing link'
+Assert-Equal (Resolve-StressRoute "POST /join HTTP/1.1`r`n" $false $pairing).Route 'POST join' 'numeric pairing endpoint'
+$pinSession=$pairing.Clone()
+$pinSession.Pin='007'
+$pinSession.Attempts=3
+Assert-Equal (Join-StressReceiver $pinSession '192.0.2.50' '7') 'wrong' 'require all three digits'
+Assert-Equal (Join-StressReceiver $pinSession '192.0.2.51' '100') 'wrong' 'different address shares budget'
+Assert-Equal (Join-StressReceiver $pinSession '192.0.2.51' '001') 'locked' 'lock out after three'
+Assert-Equal (Join-StressReceiver $pinSession '192.0.2.51' '007') 'locked' 'locked even on correct code'
+Assert-Equal $pinSession.PeerIP '' 'wrong guesses do not bind'
+Confirm-StressPeer $pinSession '192.0.2.50' 'POST pair'
+Assert-Equal $pinSession.PeerIP '192.0.2.50' 'QR remains available'
+$rejected=$false
+try { Invoke-StressRequest $lanClient @{Key='0123456789abcdee';Route='Page'} $pairing } catch { $rejected=$_.Exception.Message -eq 'Unknown session' }
+Assert-Equal $rejected $true 'reject stale QR link before any peer is selected'
+foreach ($unsafe in '192.0.2.1','127.0.0.1','192.0.2.255','198.51.100.6') {
+    $rejected=$false
+    try { Confirm-StressPeer $pairing $unsafe 'POST pair' } catch { $rejected=$true }
+    Assert-Equal $rejected $true "reject QR pairing from $unsafe"
+}
+Confirm-StressPeer $pairing '192.0.2.50' 'Page'
+Assert-Equal $pairing.PeerIP '' 'link previews do not claim the receiver'
+foreach ($routeName in 'GET offer','POST answer','POST start','GET fill','POST stop') {
+    $rejected=$false
+    try { Confirm-StressPeer $pairing '192.0.2.50' $routeName } catch { $rejected=$true }
+    Assert-Equal $rejected $true "reject $routeName before pairing"
+}
+$pairing.Clock.ElapsedMilliseconds=300000
+$rejected=$false
+try { Confirm-StressPeer $pairing '192.0.2.51' 'POST pair' } catch { $rejected=$true }
+Assert-Equal $rejected $true 'unclaimed link expires after five minutes'
+$pairing.Clock.ElapsedMilliseconds=2000
+Confirm-StressPeer $pairing '192.0.2.51' 'POST pair'
+Assert-Equal $pairing.PeerIP '192.0.2.51' 'bind the receiver to its socket address'
+& {
+    # Exercise actual route dispatch with two simulated endpoints, without LAN traffic.
+    function Send-StressReply($Client,$Body,$Type) { $Body }
+    $session=$pairing.Clone()
+    $session.PeerIP=''
+    $session.Attempts=3
+    $session.Pin='007'
+    $session.Page=(Get-LinkAssets "$PSScriptRoot/../stress").Page
+    $session.ReceiverUrl='http://192.0.2.21:8787/0123456789abcdef'
+    $session.Targets=@(75)
+    $session.Kind='LAN'
+    $remote=@{Client=@{LocalEndPoint=[ipendpoint]::new([ipaddress]'192.0.2.21',8787)
+                       RemoteEndPoint=[ipendpoint]::new([ipaddress]'192.0.2.51',51110)}}
+    $pc=@{Client=@{LocalEndPoint=[ipendpoint]::new([ipaddress]::Loopback,8787)}}
+    $senderPage=Invoke-StressRequest $pc @{Key=$session.SenderKey;Route='Page'} $session
+    Assert-Equal $senderPage.Contains('<script src="qr">') $true 'sender loads QR encoder'
+    Assert-Equal $senderPage.Contains('data-peer=""') $true 'sender starts without a headset IP'
+    Assert-Equal $senderPage.Contains('data-pin="007"') $true 'sender displays zero-padded code'
+    $pinSession=$session.Clone()
+    $path=Invoke-StressRequest $remote @{Route='POST join';Body='007'} $pinSession
+    Assert-Equal $path '/0123456789abcdef' 'correct PIN supplies receiver path'
+    Assert-Equal $pinSession.PeerIP '192.0.2.51' 'PIN binds socket address'
+    Assert-Equal (Join-StressReceiver $pinSession '192.0.2.51' '007') 'locked' 'PIN works once'
+    $receiverPage=Invoke-StressRequest $remote $route $session
+    Assert-Equal $receiverPage.Contains('data-pin=""') $true 'receiver never gets the PIN'
+    Assert-Equal $receiverPage.Contains('data-peer="192.0.2.21"') $true 'receiver uses PC address for media'
+    Assert-Equal $receiverPage.Contains('data-pair="True"') $true 'receiver submits pairing request'
+    $reply=Invoke-StressRequest $remote @{Key=$session.ReceiverKey;Route='POST pair'} $session
+    Assert-Equal $reply 'Paired' 'receiver pairing response'
+    $peer=Invoke-StressRequest $pc @{Key=$session.SenderKey;Route='GET peer'} $session
+    Assert-Equal $peer '192.0.2.51' 'sender retrieves paired address for media'
+}
+$pairing.Clock.ElapsedMilliseconds=600000
+Confirm-StressPeer $pairing '192.0.2.51' 'POST sample'
+foreach ($routeName in 'Page','POST pair','POST sample') {
+    $rejected=$false
+    try { Confirm-StressPeer $pairing '192.0.2.50' $routeName } catch { $rejected=$true }
+    Assert-Equal $rejected $true "deny $routeName from another peer after pairing"
+}
 $sample = @{Ms=1000;MediaBytes=250000;FillBytes=9125000;Received=990;Lost=10;JitterUs=30000;Frames=60;FrameGapMs=40;Audio=1}
 $valid = ConvertTo-StressSample $sample
 $pass = Get-StressResult (@($valid)*5) 75 5 $true
@@ -153,6 +260,25 @@ $sleepRow=ConvertTo-StressSample $dormant
 $hiddenGrade=Get-StressResult (@($sleepRow)*5) 75 5 $true
 Assert-Equal $hiddenGrade.Bandwidth 'PASS' 'hidden browser still receives traffic'
 Assert-Equal $hiddenGrade.Playback 'INCONCLUSIVE' 'no playback verdict during sleep'
+$quiet = $sample.Clone()
+$quiet.Lost=0
+$clearRow=ConvertTo-StressSample $quiet
+$quiet.ReceiverHidden=1
+$flaggedRow=ConvertTo-StressSample $quiet
+$visibilitySteps = @(foreach ($rate in 50,100,150,200,250) {
+    $samples=@($clearRow)*15
+    if ($rate -eq 50) { $samples[0]=$flaggedRow }
+    $step=Get-StressResult $samples $rate 15 $true
+    $step | Add-Member NoteProperty Target $rate
+    $step
+})
+$info=Get-PlaybackVisibility $visibilitySteps $false
+Assert-Equal $visibilitySteps[0].Playback 'INCONCLUSIVE' 'flagged playback stays unverified even when frames arrive'
+Assert-Equal ($info.Explanation.Contains('1 of 75 samples (50 Mbps, sample 1)')) $true 'locate a single affected sample in a sweep'
+Assert-Equal ($info.Evidence.Contains('every sample')) $true 'detected audio and frames throughout the sweep'
+Assert-Equal ($info.Evidence.Contains('No media packet loss')) $true 'zero measured loss'
+Assert-Equal ($info.Retry.Contains('50 Mbps')) $true 'suggest just the affected speed'
+Assert-Equal (Get-PlaybackVisibility @($pass) $false) $null 'no visibility warning for clean samples'
 Assert-Equal (Get-StressResult @($sleepRow) 75 5 $true).Playback 'INCOMPLETE' 'sample loss takes precedence'
 $dormant.FillBytes=0
 Assert-Equal (Get-StressResult (@((ConvertTo-StressSample $dormant))*5) 75 5 $true).Bandwidth 'FAIL' 'hidden receiver cannot hide low load'
@@ -174,7 +300,11 @@ $session=@{Kind='Preview';Target=75;Seconds=5;Targets=@(75);StageSeconds=5;Stage
     Clock=[Diagnostics.Stopwatch]::StartNew();Log=[IO.StreamWriter]::new($stressPath)}
 try {
     $session.Log.WriteLine($StressColumns)
+    # A delayed wake notification must not contaminate the measured interval.
+    $session.ReceiverWake='hidden'
     for ($i=0; $i -lt 5; $i++) { Write-StressSample $session $valid }
+    Assert-Equal $session.Samples[0].ReceiverHidden 0 'the receiver sample takes precedence over stale wake status'
+    $session.ReceiverWake='visible'
     Close-StressRun $session $true
     $testFrom=[datetime]::Now.AddMinutes(-2)
     $testTo=[datetime]::Now.AddMinutes(2)
@@ -190,6 +320,7 @@ try {
     $session.Log.WriteLine($StressColumns)
     1..5 | ForEach-Object { Write-StressSample $session $sleepRow }
     Close-StressRun $session $true
+    Assert-Equal (($session.Result.Reasons -join ' ').Contains('separate windows')) $true 'preview guidance uses PC windows'
     $reloaded = @(Read-StressTimeline $stressDir $testFrom $testTo)
     Assert-Equal ($reloaded[-1].Text -match 'bandwidth PASS . playback INCONCLUSIVE') $true 'visibility round trip'
     $raw = Import-Csv $stressPath
@@ -206,6 +337,9 @@ try {
         Assert-Equal $steps.Count 1 'only read the selected recording'
         Assert-Equal $steps[0].Target 75 'launcher target'
         Assert-Equal $steps[0].Playback 'INCONCLUSIVE' 'explain unverified playback'
+        $info=Get-PlaybackVisibility $steps $true
+        Assert-Equal ($info.Evidence.Contains('0 of 5 samples')) $true 'no fabricated media detection after reload'
+        Assert-Equal ($info.Evidence.Contains('No media packet loss')) $false 'avoid claiming zero loss when packets were lost'
         Assert-Equal $steps[0].Bandwidth 'PASS' 'independent speed rating'
         Add-Content -LiteralPath $selected -Value (Get-Content -LiteralPath $stressPath -TotalCount 2)[1]
         $steps = @(Read-StressTimeline $stressDir $testFrom $testTo $selected)
@@ -274,6 +408,9 @@ try {
     1..5 | ForEach-Object { Write-StressSample $sweepSession $valid }
     Close-StressRun $sweepSession $false 'Receiver page was hidden.'
     Write-StressReport $sweepSession
+    $savedPage=[IO.File]::ReadAllText($html)
+    Assert-Equal $savedPage.Contains($theme.Switch) $true 'offline stress report includes theme switch'
+    Assert-Equal $savedPage.Contains($theme.Js) $true 'offline stress report embeds theme behavior'
     Assert-Equal $sweepSession.Result.Bandwidth 'INCOMPLETE' 'interrupted at step boundary'
     Assert-Equal $sweepSession.Stages[0].Bandwidth 'PASS' 'completed step preserved'
     Assert-Equal ((Get-Content $html -Raw) -match 'Receiver page was hidden') $true 'interruption note saved'
@@ -331,6 +468,41 @@ try {
     [IO.File]::WriteAllLines($serverFile,[string[]]@($prefix.Replace('22:00:01','22:00:02')+'SVLDataLinkTransferUDP::Init'))
     Read-MonitorSteam $state $row $incidents
     Assert-Equal $incidents.Count 6 'same-length log replacement'
+    $wired=New-WiredMonitor $null $monitorTemp
+    $ev=[Collections.Generic.List[object]]::new()
+    $sample=@{t=12345}
+    Read-WiredLogs $wired $sample $ev
+    Assert-Equal $ev.Count 0 'ignore existing runtime logs'
+    [IO.File]::AppendAllText($serverFile,"HMD disconnected private-id`nDP connected`nUSB disconnected`n")
+    Read-WiredLogs $wired $sample $ev
+    Assert-Equal $ev.Count 3 'read fresh Pimax events'
+    Assert-Equal $ev[0].kind 'Pimax' 'vendor log label'
+    Assert-Equal $ev[0].text 'Headset connection lost' 'omit raw log data'
+    Assert-Equal $ev[1].text 'DisplayPort connected' 'recognize DP'
+    Read-WiredLogs $wired $sample $ev
+    Assert-Equal $ev.Count 3 'no repeated log events'
+    Update-WiredDevices $wired $sample $ev USB @('one','two')
+    Update-WiredDevices $wired $sample $ev USB @('one','three')
+    Assert-Equal $ev.Count 5 'detect device swap even at same count'
+    Update-WiredDevices $wired $sample $ev USB $null
+    Update-WiredDevices $wired $sample $ev USB @('one')
+    Assert-Equal $ev.Count 5 'missing sensor does not imply disconnect'
+    $frames=[VrLink.Frames]::new()
+    $timing=[VrLink.Timing]@{Index=1;Flags=4;Dropped=2;FrameReady=6;PosesReady=1;CompositorCpu=1;Gpu=3}
+    $frames.Add($timing)
+    $frames.Add($timing)
+    Assert-Equal $frames.Count 1 'overlapping polls counted once'
+    Assert-Equal $frames.Reprojected 0 'async enabled alone does not count'
+    Assert-Equal $frames.Cpu 6 'CPU estimate includes compositor'
+    Assert-Equal $frames.Dropped 2 'dropped counts'
+    $frames=$frames.Next()
+    $frames.Add($timing)
+    $timing.Index=4
+    $timing.Presents=2
+    $frames.Add($timing)
+    Assert-Equal $frames.Count 1 'frame index persists across samples'
+    Assert-Equal $frames.Missing 2 'report gaps separately'
+    Assert-Equal $frames.Reprojected 1 'multiple presents'
     $fake=[pscustomobject]@{BytesSent=2000000;BytesReceived=1500000}
     $fake | Add-Member ScriptMethod GetIPStatistics { $this }
     $net=@{Tick=0;Stats=@{BytesSent=1000000;BytesReceived=1000000}}

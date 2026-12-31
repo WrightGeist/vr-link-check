@@ -3,12 +3,12 @@
 function Get-LinkSessions($directory) {
     foreach ($file in ([IO.DirectoryInfo]$directory).EnumerateFiles()) {
         if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-        if ($file.Name -cnotmatch '^(stress|monitor)-(\d{8}-\d{6}-\d{3})\.(csv|jsonl)$') { continue }
+        if ($file.Name -cnotmatch '^(stress|monitor|wired)-(\d{8}-\d{6}-\d{3})\.(csv|jsonl)$') { continue }
         $type=$Matches[1]; $id=$Matches[2]
-        if (($type -eq 'monitor') -ne ($file.Extension -eq '.jsonl')) { continue }
-        $prefix=if ($type -eq 'stress') { 'report' } else { 'monitor' }
+        if (($type -ne 'stress') -ne ($file.Extension -eq '.jsonl')) { continue }
+        $prefix=if ($type -eq 'stress') { 'report' } else { $type }
         $done=[IO.File]::Exists((Join-Path $directory "$prefix-$id.html"))
-        $title='Game monitoring'
+        $title=if ($type -eq 'wired') { 'Wired VR' } else { 'Game monitoring' }
         if ($type -eq 'stress') {
             $title='Connection test'
             try {
@@ -26,7 +26,7 @@ function Get-LinkSessions($directory) {
 }
 
 function Get-LastHeadset($directory) {
-    # Offer only an address the user previously chose for a watch, never one from Steam logs.
+    # Offer a previous watch address, including one learned during pairing.
     $files=([IO.DirectoryInfo]$directory).EnumerateFiles('watch-*.csv') | Sort-Object Name -Descending | Select-Object -First 10
     foreach ($f in $files) {
         if ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
@@ -57,13 +57,22 @@ function Start-LauncherTest($s,$inputData) {
             $params.Seconds=[int]$inputData.duration
         }
         'monitor' { $params.Mode='monitor' }
+        'wired' {
+            $params.Mode='wired'
+            if ($null -ne $inputData.duration) {
+                if ($inputData.duration -isnot [long] -or $inputData.duration -notin 0,60,300,600,1800) { throw 'Choose a recording duration.' }
+                $params.Seconds=[int]$inputData.duration
+            }
+        }
         default { throw 'Choose a test from the list.' }
     }
-    if (!$params.Preview) {
+    if (!$params.Preview -and $mode -ne 'wired') {
         $link=Get-DefaultLink
         if (!$link) { throw 'No default network found. Check the PC connection and try again.' }
         $ip=$inputData.address
-        if ($ip -or $mode -ne 'monitor') {
+        if ($inputData.pair -is [bool] -and $inputData.pair -and $mode -ne 'monitor' -and !$ip) {
+            $params.Pair=$true
+        } elseif ($ip -or $mode -ne 'monitor') {
             $addr=$null
             if ($ip -isnot [string] -or $ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or
                 ![ipaddress]::TryParse($ip,[ref]$addr) -or $addr.ToString() -ne $ip) {
@@ -143,9 +152,10 @@ $LauncherRoutes={
                 $id=$entry.id
                 if ($entry.type -eq 'stress') {
                     $path=Join-Path $s.directory "stress-$id.csv"
-                    $result=@{steps=@(Read-StressTimeline $s.directory ([datetime]::MinValue) ([datetime]::MaxValue) $path)}
+                    $steps=@(Read-StressTimeline $s.directory ([datetime]::MinValue) ([datetime]::MaxValue) $path)
+                    $result=@{steps=$steps; visibility=Get-PlaybackVisibility $steps ($steps.Kind -contains 'Preview')}
                 } else {
-                    $path=Join-Path $s.directory "monitor-$id.jsonl"
+                    $path=Join-Path $s.directory "$($entry.type)-$id.jsonl"
                     $reader=[IO.StreamReader]::new([IO.File]::Open($path,'Open','Read','ReadWrite'))
                     try {
                         if ($reader.BaseStream.Length -gt 60MB) { throw 'Recording too large for this view. Open the saved dashboard in the data folder.' }
@@ -174,22 +184,41 @@ $LauncherRoutes={
     Send-StressReply $client (ConvertTo-Json -InputObject $result -Depth 6 -Compress) 'application/json'
 }
 
+function New-LauncherListener([int]$UiPort,[int]$TestPort) {
+    # Let Windows assign a free loopback port if the preferred one is taken.
+    foreach ($port in $UiPort,0) {
+        if ($port -eq $TestPort) { continue }
+        $listener=[Net.Sockets.TcpListener]::new([ipaddress]::Loopback,$port)
+        $listener.Server.ExclusiveAddressUse=$true
+        try {
+            $listener.Start(8)
+            if ($listener.LocalEndpoint.Port -eq $TestPort) {
+                $listener.Stop()
+                continue
+            }
+            return $listener
+        } catch [Net.Sockets.SocketException] {
+            $listener.Stop()
+            if (!$port) { throw }
+        }
+    }
+    throw 'Could not find a free launcher port. Try again.'
+}
+
 function Start-LinkLauncher($Directory,[int]$TestPort,[int]$UiPort=8788,[switch]$NoBrowser) {
-    if ($TestPort -eq $UiPort) { throw 'The launcher uses port 8788. Choose another test port.' }
     $null=[IO.Directory]::CreateDirectory($Directory)
     $key=[guid]::NewGuid().ToString('N').Substring(0,10)
-    $assets=Join-Path $PSScriptRoot '../ui'
-    $url="http://127.0.0.1:$UiPort"
-    $s=@{port=$UiPort;testPort=$TestPort;directory=$Directory;SenderKey=$key
-        listener=[Net.Sockets.TcpListener]::new([ipaddress]::Loopback,$UiPort)
+    $assets=Get-LinkAssets "$PSScriptRoot/../ui"
+    $s=@{testPort=$TestPort;directory=$Directory;SenderKey=$key
         clock=[Diagnostics.Stopwatch]::StartNew();lastSeen=0
         pending=[Collections.Generic.List[object]]::new();buffer=[byte[]]::new(49152)
-        page=[IO.File]::ReadAllText("$assets/index.html").Replace('@KEY@',$key)
-        app=[IO.File]::ReadAllText("$assets/app.js")
+        page=$assets.Page.Replace('@KEY@',$key)
+        app=$assets.App
     }
+    $s.listener=New-LauncherListener $UiPort $TestPort
     try {
-        $s.listener.Server.ExclusiveAddressUse=$true
-        try { $s.listener.Start(8) } catch { throw "The launcher port is busy. If VR Link Check is already open, visit $url" }
+        $s.port=$s.listener.LocalEndpoint.Port
+        $url="http://127.0.0.1:$($s.port)"
         "VR Link Check   $url"
         'Keep this window open. Use Exit in the browser when finished.'
         if (!$NoBrowser) {
